@@ -10,6 +10,19 @@
     <div class="right-panel">
       <div class="form-wrapper">
         <h1 class="form-title">{{ $t('register.title') }}</h1>
+
+        <div class="oauth-buttons">
+          <button type="button" class="oauth-btn" @click="startOAuth('google')">
+            <svg class="oauth-icon" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+            {{ $t('oauth.google') }}
+          </button>
+          <button type="button" class="oauth-btn" @click="startOAuth('microsoft')">
+            <svg class="oauth-icon" viewBox="0 0 23 23" aria-hidden="true"><path fill="#f35325" d="M1 1h10v10H1z"/><path fill="#81bc06" d="M12 1h10v10H12z"/><path fill="#05a6f0" d="M1 12h10v10H1z"/><path fill="#ffba08" d="M12 12h10v10H12z"/></svg>
+            {{ $t('oauth.microsoft') }}
+          </button>
+        </div>
+        <div class="oauth-divider"><span>{{ $t('oauth.or') }}</span></div>
+
         
         <form class="login-form" @submit.prevent="handleRegister">
           <label>{{ $t('register.companyName') }}</label>
@@ -102,6 +115,7 @@ import { reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
 import { useRouter } from 'vue-router'
+import { startOAuth } from '../utils/session'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -189,6 +203,12 @@ const handleRegister = async () => {
   padding: 24px;
 }
 .form-wrapper { width: 100%; max-width: 450px; }
+.oauth-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: #999; font-size: 0.85rem; }
+.oauth-divider::before, .oauth-divider::after { content: ''; flex: 1; height: 1px; background: #e2e2e2; }
+.oauth-buttons { display: flex; flex-direction: column; gap: 10px; }
+.oauth-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px; background: #fff; color: #000; border: 1px solid #ddd; border-radius: 8px; font-weight: 600; cursor: pointer; font-family: inherit; font-size: 0.95rem; }
+.oauth-btn:hover { border-color: #000; }
+.oauth-icon { width: 20px; height: 20px; }
 .form-title { font-size: 22px; font-weight: bold; margin-bottom: 24px; color: #000; }
 .login-form label { font-weight: 600; margin-bottom: 5px; display: block; color: #333; font-size: 0.9rem; }
 .login-form input, .currency-select { width: 100%; padding: 12px; margin-bottom: 20px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-family: inherit; }

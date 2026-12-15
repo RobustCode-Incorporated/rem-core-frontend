@@ -1,7 +1,7 @@
 {
   "billing": {
     "title": "Choose the engine for your business",
-    "subtitle": "Powerful analytics tools to drive your growth. Secure billing powered by Stripe.",
+    "subtitle": "Powerful analytics to drive your growth. Secure payment with Stripe or FlexPaie.",
     "option1": "Option 1: 30-day free trial",
     "option2": "Option 2: Immediate payment (No trial)",
     "perMonth": "/ month",
@@ -25,7 +25,33 @@
     "proF1": "Unlimited resellers",
     "proF2": "Donuts & advanced KPIs",
     "proF3": "Multi-tenant mapping",
-    "stripeError": "Unable to initiate the Stripe payment session. Please try again."
+    "stripeError": "Unable to initiate the Stripe payment session. Please try again.",
+    "methodStripe": "International card · Stripe",
+    "methodFlexpaie": "Mobile money & DRC card · FlexPaie",
+    "flexIntro": "Pay in USD with M-Pesa, Airtel Money, Orange Money, Afrimoney or Visa / Mastercard. Each payment extends your access by the months you choose.",
+    "flexNotEnabled": "FlexPaie payment will be available very soon.",
+    "duration": "Duration",
+    "monthsOption": "{n} months",
+    "currency": "Currency",
+    "payWith": "Pay with",
+    "mobile": "Mobile money",
+    "card": "Visa / Mastercard",
+    "phoneLabel": "Mobile money number",
+    "phonePlaceholder": "+243 81 234 5678",
+    "total": "Total",
+    "payAmount": "Pay {amount}",
+    "trialCta": "30-day free trial",
+    "trialNote": "No payment. When the trial ends, access pauses until your first FlexPaie payment.",
+    "waitingPhone": "Approve the payment on your phone ({phone}). This page updates by itself.",
+    "checking": "Checking the payment with FlexPaie…",
+    "paid": "Payment confirmed. Access active until {date}.",
+    "failed": "The payment did not go through. You can try again.",
+    "cancelled": "Payment cancelled.",
+    "stillPending": "Payment still pending. If you approved it, it will apply as soon as FlexPaie confirms.",
+    "flexError": "Could not start the FlexPaie payment. Please try again.",
+    "accessUntil": "Access paid until {date}",
+    "trialUntil": "Free trial until {date}",
+    "renewTitle": "Renew my subscription"
   },
   "legal": {
     "title": "Data Privacy and Processing Commitment – SME Registrations",
@@ -238,7 +264,7 @@
     "distributionSubtitle": "Visual status of each item calculated based on its minimum reorder threshold",
     "empty": "No products are listed in the catalog yet.",
     "threshold": "Alert threshold:",
-    "optimal": "Optimal (\u2265 {threshold})",
+    "optimal": "Optimal (≥ {threshold})",
     "warning": "Critical stock",
     "critical": "Stockout"
   },
@@ -285,7 +311,7 @@
     "support": {
       "title": "Support & Contact",
       "subtitle": "Have a question? A technical issue? Our team is here to help.",
-      "sla": "\ud83d\udd52 We will get back to you within the next 2 hours (excluding weekends).",
+      "sla": "🕒 We will get back to you within the next 2 hours (excluding weekends).",
       "nameLabel": "Full Name",
       "namePlaceholder": "Your name",
       "contactLabel": "Email or Phone",
@@ -359,7 +385,7 @@
     "unknownProduct": "Unknown product",
     "statusCritical": "Critical stock",
     "statusWarning": "Average stock",
-    "statusOptimal": "Optimal (\u2265 {threshold})"
+    "statusOptimal": "Optimal (≥ {threshold})"
   },
   "orderModule": {
     "title": "Quick Sale",
@@ -442,5 +468,24 @@
     "open": "REM Finance",
     "opening": "Opening…",
     "unavailable": "REM Finance is not available for your company yet. Try again later."
+  },
+  "oauth": {
+    "google": "Continue with Google",
+    "microsoft": "Continue with Microsoft",
+    "or": "or",
+    "signingIn": "Signing you in…",
+    "onboardingTitle": "Last step: your company",
+    "onboardingHello": "Hello {name}, your {provider} account is ready. We only need your company.",
+    "submit": "CREATE MY WORKSPACE",
+    "submitLoading": "Creating…",
+    "errors": {
+      "cancelled": "Sign-in cancelled.",
+      "provider_not_configured": "This sign-in method is not enabled yet.",
+      "email_not_verified": "This provider has not verified your e-mail address. Sign in with your password.",
+      "account_disabled": "This account is disabled.",
+      "no_email": "The provider did not share an e-mail address.",
+      "expired": "The sign-in link has expired. Please start again.",
+      "default": "Sign-in failed. Please start again."
+    }
   }
 }

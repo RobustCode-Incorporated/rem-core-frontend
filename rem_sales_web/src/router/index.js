@@ -9,6 +9,9 @@ const router = createRouter({
     { path: '/login', component: Login },
     { path: '/register', component: () => import('../views/RegisterCompany.vue') },
     { path: '/billing', component: () => import('../views/Billing.vue') },
+    // Retour Google / Microsoft, puis création de l'entreprise pour un nouveau compte.
+    { path: '/auth/callback', component: () => import('../views/OAuthCallback.vue') },
+    { path: '/onboarding', component: () => import('../views/OAuthOnboarding.vue') },
     { path: '/confidentiality-agreement', component: () => import('../views/ConfidentialityAgreement.vue') },
     { path: '/reseller-dashboard', component: ResellerDashboard },
     { 

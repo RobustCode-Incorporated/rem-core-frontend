@@ -10,6 +10,7 @@
     <div class="right-panel">
       <div class="form-wrapper">
         <h1 class="form-title">{{ $t('login.title') }}</h1>
+        <div v-if="oauthError" class="oauth-error">{{ oauthError }}</div>
 
         <form class="login-form" @submit.prevent="handleLogin">
           <label>{{ $t('login.emailLabel') }}</label>
@@ -47,6 +48,18 @@
           </button>
         </form>
 
+        <div class="oauth-divider"><span>{{ $t('oauth.or') }}</span></div>
+        <div class="oauth-buttons">
+          <button type="button" class="oauth-btn" @click="startOAuth('google')">
+            <svg class="oauth-icon" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+            {{ $t('oauth.google') }}
+          </button>
+          <button type="button" class="oauth-btn" @click="startOAuth('microsoft')">
+            <svg class="oauth-icon" viewBox="0 0 23 23" aria-hidden="true"><path fill="#f35325" d="M1 1h10v10H1z"/><path fill="#81bc06" d="M12 1h10v10H12z"/><path fill="#05a6f0" d="M1 12h10v10H1z"/><path fill="#ffba08" d="M12 12h10v10H12z"/></svg>
+            {{ $t('oauth.microsoft') }}
+          </button>
+        </div>
+
         <p class="register-text">
           {{ $t('login.noAccount') }}
           <router-link to="/register">{{ $t('login.register') }}</router-link>
@@ -57,57 +70,35 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import axios from 'axios';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
+import { storeSession, startOAuth } from '../utils/session';
 
 const router = useRouter();
-const { t } = useI18n();
+const route = useRoute();
+const { t, te } = useI18n();
 const loading = ref(false);
 const credentials = ref({ email: '', password: '' });
 const showPassword = ref(false);
+
+// Google / Microsoft send people back here with ?oauth_error=<reason> when sign-in fails.
+const oauthError = computed(() => {
+  const reason = route.query.oauth_error;
+  if (!reason) return '';
+  const key = `oauth.errors.${reason}`;
+  return te(key) ? t(key) : t('oauth.errors.default');
+});
 
 const handleLogin = async () => {
   loading.value = true;
   try {
     const res = await axios.post(`${import.meta.env.VITE_API_URL}/auth/login`, credentials.value);
-
-    localStorage.setItem('token', res.data.token);
-    localStorage.setItem('companyId', res.data.user.companyId);
-    localStorage.setItem('userRole', res.data.user.role); 
-    localStorage.setItem('userId', res.data.user.id);
-    localStorage.setItem('resellerId', res.data.user.id);
-
-    const companyData = res.data.company || res.data.user.company || {};
-
-    const plan = companyData.plan_type || res.data.plan_type || 'entrée';
-    localStorage.setItem('plan_type', plan);
-    localStorage.setItem('chosen_plan', plan);
-
-    if (companyData.currency) {
-      localStorage.setItem('companyCurrency', companyData.currency);
-    }
-
-    // 🎯 Toujours écraser l'état premium avec la valeur réelle du compte connecté,
-    // pour éviter qu'un état "premium" laissé par une session précédente (autre compte)
-    // ne débloque à tort le dashboard d'un nouveau compte non payant.
-    const isPremium = companyData.is_premium || res.data.is_premium || false;
-    localStorage.setItem('is_premium', isPremium ? 'true' : 'false');
-
-    const role = res.data.user.role;
-    if (role === 'ADMIN') {
-      router.push('/dashboard');
-    } else if (role === 'STAFF') {
-      router.push('/reseller-dashboard');
-    } else {
-      console.warn("Rôle inconnu, redirection par défaut.");
-      router.push('/dashboard');
-    }
-
+    storeSession(res.data, router);
   } catch (err) {
     console.error("Erreur login :", err)
-    alert(t('login.error'))
+    alert(err.response?.data?.message || t('login.error'))
   } finally {
     loading.value = false;
   }
@@ -211,6 +202,13 @@ const handleLogin = async () => {
 }
 
 .login-form button[type="submit"] { width: 100%; background-color: #000; color: #fff; padding: 15px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+.oauth-error { background: #fff1f1; border: 1px solid #f3b4b4; color: #9b1c1c; padding: 10px 12px; border-radius: 8px; margin-bottom: 18px; font-size: 0.9rem; }
+.oauth-divider { display: flex; align-items: center; gap: 12px; margin: 22px 0 16px; color: #999; font-size: 0.85rem; }
+.oauth-divider::before, .oauth-divider::after { content: ''; flex: 1; height: 1px; background: #e2e2e2; }
+.oauth-buttons { display: flex; flex-direction: column; gap: 10px; }
+.oauth-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px; background: #fff; color: #000; border: 1px solid #ddd; border-radius: 8px; font-weight: 600; cursor: pointer; font-family: inherit; font-size: 0.95rem; }
+.oauth-btn:hover { border-color: #000; }
+.oauth-icon { width: 20px; height: 20px; }
 .register-text { margin-top: 20px; text-align: center; color: #707070; }
 .register-text a { color: #000; font-weight: bold; text-decoration: none; }
 
