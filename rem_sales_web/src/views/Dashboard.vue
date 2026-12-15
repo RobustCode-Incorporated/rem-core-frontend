@@ -10,6 +10,16 @@
       </div>
     </div>
 
+    <!-- FlexPaie : accès payé qui se termine bientôt -->
+    <div v-if="renewalDaysLeft !== null" class="success-activation-banner renewal-banner">
+      <div class="success-banner-content">
+        <span>
+          Votre accès se termine dans <strong>{{ renewalDaysLeft }} jour(s)</strong>.
+          <router-link to="/billing" class="renew-link">{{ $t('billing.renewTitle') }}</router-link>
+        </span>
+      </div>
+    </div>
+
     <header class="top-navbar">
       <!-- Branding : Logo et Titre -->
       <div class="brand-zone">
@@ -95,6 +105,7 @@ const currentTab = ref('dashboard')
 const isMobileMenuOpen = ref(false)
 const targetPlan = ref('')
 const daysRemaining = ref(null)
+const renewalDaysLeft = ref(null)
 
 const menuItems = [
   { id: 'dashboard', translationKey: 'dashboard.stats' },
@@ -148,6 +159,18 @@ onMounted(async () => {
       })
       
       const company = response.data.company || response.data
+
+      // FlexPaie has no automatic renewal: once the paid period (or trial) is over,
+      // the server turns is_premium off and the subscription page takes over.
+      if (company.billing_provider === 'flexpaie' && company.is_premium === false && company.plan_type !== 'unlimited') {
+        localStorage.setItem('is_premium', 'false')
+        router.push('/billing')
+        return
+      }
+      if (company.billing_provider === 'flexpaie' && company.paid_until) {
+        const left = Math.ceil((new Date(company.paid_until).getTime() - Date.now()) / 86400000)
+        renewalDaysLeft.value = left >= 0 && left <= 7 ? left : null
+      }
 
       if (company.trial_ends_at) {
         const end = new Date(company.trial_ends_at)
@@ -410,4 +433,6 @@ const logoutAndCloseMenu = () => {
     padding: 16px 12px;
   }
 }
+.renewal-banner { background: #fffa00; color: #000; }
+.renew-link { margin-left: 10px; color: #000; font-weight: bold; text-decoration: underline; }
 </style>

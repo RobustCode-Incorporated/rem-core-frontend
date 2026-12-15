@@ -1,7 +1,7 @@
 {
   "billing": {
     "title": "Choisissez le moteur de votre PME",
-    "subtitle": "Des outils analytiques puissants pour propulser votre croissance. Facturation sécurisée par Stripe.",
+    "subtitle": "Des outils analytiques puissants pour propulser votre croissance. Paiement sécurisé par Stripe ou FlexPaie.",
     "option1": "Option 1 : Essai gratuit 30 jours",
     "option2": "Option 2 : Paiement immédiat (Sans essai)",
     "perMonth": "/ mois",
@@ -25,7 +25,34 @@
     "proF1": "Revendeurs illimités",
     "proF2": "Donuts & KPI avancés",
     "proF3": "Cartographie multi-tenant",
-    "stripeError": "Impossible d'initier la session de paiement avec Stripe. Veuillez réessayer."
+    "stripeError": "Impossible d'initier la session de paiement avec Stripe. Veuillez réessayer.",
+    "methodStripe": "Carte internationale · Stripe",
+    "methodFlexpaie": "Mobile money & carte RDC · FlexPaie",
+    "flexIntro": "Payez en dollars ou en francs congolais par M-Pesa, Airtel Money, Orange Money, Afrimoney ou carte Visa / Mastercard. Chaque paiement prolonge votre accès ; payer plusieurs mois d'avance coûte moins cher.",
+    "flexNotEnabled": "Le paiement FlexPaie sera disponible très bientôt.",
+    "duration": "Durée",
+    "monthsOption": "{n} mois",
+    "currency": "Devise",
+    "payWith": "Payer par",
+    "mobile": "Mobile money",
+    "card": "Carte Visa / Mastercard",
+    "phoneLabel": "Numéro mobile money",
+    "phonePlaceholder": "+243 81 234 5678",
+    "total": "Total",
+    "payAmount": "Payer {amount}",
+    "trialCta": "Essai gratuit 30 jours",
+    "trialNote": "Sans paiement. À la fin de l'essai, l'accès se met en pause jusqu'à votre premier paiement FlexPaie.",
+    "waitingPhone": "Validez le paiement sur votre téléphone ({phone}). Cette page se met à jour toute seule.",
+    "checking": "Vérification du paiement auprès de FlexPaie…",
+    "paid": "Paiement confirmé. Accès activé jusqu'au {date}.",
+    "failed": "Le paiement n'a pas abouti. Vous pouvez réessayer.",
+    "cancelled": "Paiement annulé.",
+    "stillPending": "Paiement toujours en attente. Si vous avez validé, il sera appliqué dès confirmation de FlexPaie.",
+    "flexError": "Impossible de lancer le paiement FlexPaie. Réessayez.",
+    "accessUntil": "Accès payé jusqu'au {date}",
+    "trialUntil": "Essai gratuit jusqu'au {date}",
+    "renewTitle": "Renouveler mon abonnement",
+    "twoFree": "2 mois offerts"
   },
   "legal": {
     "title": "Engagement de confidentialité et de traitement des données – Inscriptions PME",
@@ -34,7 +61,7 @@
     "s1Title": "1. Finalité du traitement",
     "s1": "Les données sont traitées exclusivement pour : (i) l'identification de l'entreprise et de son administrateur principal, (ii) la création et la sécurisation du compte REM, (iii) la gestion contractuelle de la relation de service, et (iv) le respect des obligations légales, réglementaires et de traçabilité applicables aux PME.",
     "s2Title": "2. Nature des données concernées",
-    "s2": "REM traite uniquement les données nécessaires à l'immatriculation du compte : raison sociale, pays d'exercice, identité du représentant, adresse e-mail professionnelle et identifiant d'authentification sécurisé (mot de passe chiffré).",
+    "s2": "REM traite uniquement les données nécessaires à l'immatriculation du compte : raison sociale, pays d'exercice, identité du représentant, adresse e-mail professionnelle et identifiant d'authentification sécurisé (mot de passe chiffré, ou identifiant de compte Google ou Microsoft).",
     "s3Title": "3. Confidentialité et accès restreint",
     "s3": "REM applique des mesures techniques et organisationnelles appropriées afin de préserver la confidentialité, l'intégrité et la disponibilité des données. L'accès aux informations est limité aux personnels habilités soumis à une obligation de confidentialité stricte.",
     "s4Title": "4. Conservation et limitation",
@@ -204,14 +231,14 @@
   },
   "product": {
     "addTitle": "Ajouter un nouvel article",
-    "addSubtitle": "Configurez les d\u00e9tails du produit pour le rendre disponible dans le catalogue.",
-    "saveSuccess": "Produit enregistr\u00e9 avec succ\u00e8s.",
+    "addSubtitle": "Configurez les détails du produit pour le rendre disponible dans le catalogue.",
+    "saveSuccess": "Produit enregistré avec succès.",
     "saveError": "Une erreur est survenue lors de l'enregistrement.",
-    "nameLabel": "D\u00e9signation de l'article",
+    "nameLabel": "Désignation de l'article",
     "namePlaceholder": "Ex: Sac de Ciment 50kg",
     "purchasePrice": "Prix d'achat",
     "sellingPrice": "Prix de vente",
-    "initialQty": "Quantit\u00e9 initiale",
+    "initialQty": "Quantité initiale",
     "qtyPlaceholder": "Ex: 100",
     "currency": "Monnaie",
     "alertThreshold": "Seuil d'alerte stock",
@@ -225,33 +252,33 @@
     "colCurrency": "Monnaie"
   },
   "inventory": {
-    "title": "\u00c9tat Global des Stocks",
-    "subtitle": "Vue d'ensemble du catalogue et indicateurs de compl\u00e9tion logistique",
+    "title": "État Global des Stocks",
+    "subtitle": "Vue d'ensemble du catalogue et indicateurs de complétion logistique",
     "loading": "Synchronisation du catalogue en cours...",
-    "retry": "R\u00e9essayer",
+    "retry": "Réessayer",
     "outOfStock": "Ruptures Totales",
-    "unit": "R\u00e9f.",
-    "outOfStockDesc": "Quantit\u00e9 \u00e0 0 absolue",
+    "unit": "Réf.",
+    "outOfStockDesc": "Quantité à 0 absolue",
     "lowStock": "Seuils Critiques",
     "lowStockDesc": "Sous la limite d'alerte",
-    "distributionTitle": "R\u00e9partition de l'Inventaire G\u00e9n\u00e9ral",
-    "distributionSubtitle": "Statut visuel de chaque marchandise calcul\u00e9 selon son seuil de r\u00e9approvisionnement minimal",
-    "empty": "Aucun produit n'est r\u00e9pertori\u00e9 dans le catalogue pour le moment.",
+    "distributionTitle": "Répartition de l'Inventaire Général",
+    "distributionSubtitle": "Statut visuel de chaque marchandise calculé selon son seuil de réapprovisionnement minimal",
+    "empty": "Aucun produit n'est répertorié dans le catalogue pour le moment.",
     "threshold": "Seuil d'alerte :",
-    "optimal": "Optimal (\u2265 {threshold})",
+    "optimal": "Optimal (≥ {threshold})",
     "warning": "Stock critique",
     "critical": "Rupture"
   },
   "geo": {
-    "title": "G\u00e9olocalisation",
-    "subtitle": "Mettez \u00e0 jour votre position actuelle pour valider votre affectation et vos flux logistiques.",
+    "title": "Géolocalisation",
+    "subtitle": "Mettez à jour votre position actuelle pour valider votre affectation et vos flux logistiques.",
     "loading": "Synchronisation en cours...",
     "action": "Actualiser ma position GPS",
-    "notSupported": "G\u00e9olocalisation non support\u00e9e par votre terminal.",
+    "notSupported": "Géolocalisation non supportée par votre terminal.",
     "authError": "Erreur d'authentification : Identifiant de session introuvable.",
-    "success": "Position g\u00e9ographique synchronis\u00e9e avec succ\u00e8s.",
-    "error": "\u00c9chec de la transmission des coordonn\u00e9es au serveur REM.",
-    "permissionDenied": "Acc\u00e8s aux donn\u00e9es de localisation refus\u00e9 par l'appareil."
+    "success": "Position géographique synchronisée avec succès.",
+    "error": "Échec de la transmission des coordonnées au serveur REM.",
+    "permissionDenied": "Accès aux données de localisation refusé par l'appareil."
   },
   "sales": {
     "legend": "Moteur de Recherche & Filtrage Avancé",
@@ -285,7 +312,7 @@
     "support": {
       "title": "Assistance & Support",
       "subtitle": "Une question ? Un problème technique ? Notre équipe est à votre écoute.",
-      "sla": "\ud83d\udd52 Nous vous recontactons dans les 2 prochaines heures (hors week-end).",
+      "sla": "🕒 Nous vous recontactons dans les 2 prochaines heures (hors week-end).",
       "nameLabel": "Nom & Prénom",
       "namePlaceholder": "Votre nom",
       "contactLabel": "Email ou Téléphone",
@@ -359,7 +386,7 @@
     "unknownProduct": "Produit inconnu",
     "statusCritical": "Stock critique",
     "statusWarning": "Stock moyen",
-    "statusOptimal": "Optimal (\u2265 {threshold})"
+    "statusOptimal": "Optimal (≥ {threshold})"
   },
   "orderModule": {
     "title": "Vente Rapide",
@@ -396,7 +423,8 @@
     "errorNoItems": "Veuillez sélectionner au moins un produit.",
     "successMessage": "Commande transmise à l'administration !",
     "errorGeneric": "Échec de l'envoi de la commande."
-  },  "restockModule": {
+  },
+  "restockModule": {
     "title": "Mon Inventaire & Commandes",
     "newOrderBtn": "+ Commander au dépôt",
     "closeCatalogBtn": "Fermer le catalogue",
@@ -408,7 +436,8 @@
     "colStatus": "Statut",
     "colAmount": "Montant Total",
     "unknownStatus": "INCONNU"
-  },  "quickSale": {
+  },
+  "quickSale": {
     "clientInfoTitle": "Informations Client (Détail)",
     "fullNameLabel": "Nom complet *",
     "fullNamePlaceholder": "Ex: Jean Dupont",
@@ -440,5 +469,24 @@
     "open": "REM Finance",
     "opening": "Ouverture…",
     "unavailable": "REM Finance n'est pas encore disponible pour votre entreprise. Réessayez plus tard."
+  },
+  "oauth": {
+    "google": "Continuer avec Google",
+    "microsoft": "Continuer avec Microsoft",
+    "or": "ou",
+    "signingIn": "Connexion en cours…",
+    "onboardingTitle": "Dernière étape : votre entreprise",
+    "onboardingHello": "Bonjour {name}, votre compte {provider} est prêt. Il ne manque que votre entreprise.",
+    "submit": "CRÉER MON ESPACE",
+    "submitLoading": "Création en cours…",
+    "errors": {
+      "cancelled": "Connexion annulée.",
+      "provider_not_configured": "Cette méthode de connexion n'est pas encore activée.",
+      "email_not_verified": "Votre adresse e-mail n'est pas vérifiée par ce fournisseur. Connectez-vous avec votre mot de passe.",
+      "account_disabled": "Ce compte est désactivé.",
+      "no_email": "Le fournisseur n'a pas transmis d'adresse e-mail.",
+      "expired": "Le lien de connexion a expiré. Recommencez.",
+      "default": "La connexion n'a pas abouti. Recommencez."
+    }
   }
 }

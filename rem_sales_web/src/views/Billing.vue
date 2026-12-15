@@ -10,6 +10,16 @@
       <span class="error-icon">⚠️</span> {{ errorMessage }}
     </div>
 
+    <div class="provider-switch" role="tablist">
+      <button type="button" :class="['provider-btn', { active: provider === 'flexpaie' }]" @click="provider = 'flexpaie'">
+        {{ $t('billing.methodFlexpaie') }}
+      </button>
+      <button type="button" :class="['provider-btn', { active: provider === 'stripe' }]" @click="provider = 'stripe'">
+        {{ $t('billing.methodStripe') }}
+      </button>
+    </div>
+
+    <template v-if="provider === 'stripe'">
     <div class="billing-mode-selector">
       <button 
         type="button" 
@@ -112,15 +122,104 @@
         </button>
       </div>
     </div>
+    </template>
+
+    <!-- FlexPaie : mobile money & carte (RDC). Pas de prélèvement automatique :
+         chaque paiement prolonge l'accès du nombre de mois choisi. -->
+    <section v-else class="flex-section">
+      <p class="flex-intro">{{ $t('billing.flexIntro') }}</p>
+
+      <p v-if="accessLine" class="access-line">{{ accessLine }}</p>
+
+      <div v-if="flexStatus" :class="['flex-status', flexStatus.kind]">
+        <span v-if="flexStatus.kind === 'waiting'" class="loader"></span>
+        {{ flexStatus.text }}
+      </div>
+
+      <p v-if="overview && !flexEnabled" class="flex-disabled">{{ $t('billing.flexNotEnabled') }}</p>
+
+      <template v-if="flexEnabled">
+        <div class="plans-grid">
+          <button
+            v-for="plan in flexPlans"
+            :key="plan.key"
+            type="button"
+            :class="['plan-card', 'flex-plan', { featured: plan.key === 'standard', selected: selectedPlan === plan.key }]"
+            @click="selectedPlan = plan.key"
+          >
+            <div v-if="plan.key === 'standard'" class="pop-badge">{{ $t('billing.recommended') }}</div>
+            <div class="plan-header">
+              <h3>{{ $t(plan.title) }}</h3>
+              <p class="plan-desc">{{ $t(plan.desc) }}</p>
+            </div>
+            <div class="price-container">
+              <span class="amount">{{ formatMoney(plan.price, flexCurrency) }}</span>
+              <span class="period">{{ $t('billing.perMonth') }}</span>
+            </div>
+            <ul class="features-list">
+              <li v-for="f in plan.features" :key="f">{{ $t(f) }}</li>
+            </ul>
+          </button>
+        </div>
+
+        <div class="flex-form">
+          <div class="flex-row">
+            <label>
+              {{ $t('billing.duration') }}
+              <select v-model.number="months">
+                <option v-for="m in overview.flexpaie.months" :key="m" :value="m">{{ durationLabel(m) }}</option>
+              </select>
+            </label>
+            <label v-if="currencies.length > 1">
+              {{ $t('billing.currency') }}
+              <select v-model="flexCurrency">
+                <option v-for="c in currencies" :key="c" :value="c">{{ c }}</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="method-row">
+            <span class="method-label">{{ $t('billing.payWith') }}</span>
+            <label :class="['method-option', { active: method === 'mobile' }]">
+              <input v-model="method" type="radio" value="mobile" /> {{ $t('billing.mobile') }}
+            </label>
+            <label :class="['method-option', { active: method === 'card' }]">
+              <input v-model="method" type="radio" value="card" /> {{ $t('billing.card') }}
+            </label>
+          </div>
+
+          <label v-if="method === 'mobile'" class="phone-field">
+            {{ $t('billing.phoneLabel') }}
+            <input v-model="phone" type="tel" inputmode="tel" :placeholder="$t('billing.phonePlaceholder')" />
+          </label>
+
+          <div class="total-row">
+            <span>{{ $t('billing.total') }}</span>
+            <strong>{{ formatMoney(total, flexCurrency) }}</strong>
+          </div>
+
+          <button type="button" class="btn-plan featured-btn" :disabled="flexBusy || (method === 'mobile' && !phone)" @click="payWithFlexpaie">
+            <span v-if="flexBusy" class="loader loader-dark"></span>
+            <span v-else>{{ $t('billing.payAmount', { amount: formatMoney(total, flexCurrency) }) }}</span>
+          </button>
+
+          <div v-if="overview.flexpaie.trialEligible" class="trial-box">
+            <button type="button" class="btn-plan base-btn" :disabled="flexBusy" @click="startTrial">{{ $t('billing.trialCta') }}</button>
+            <p>{{ $t('billing.trialNote') }}</p>
+          </div>
+        </div>
+      </template>
+    </section>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 // Centralisation des IDs Stripe
 const PLAN_IDS = {
@@ -163,6 +262,163 @@ const handleSubscription = async (priceId) => {
     activeLoadingId.value = null
   }
 }
+// ── FlexPaie ────────────────────────────────────────────────────────────────
+const route = useRoute()
+const router = useRouter()
+const apiBase = import.meta.env.VITE_API_URL
+const authHeaders = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } })
+
+const DRC = /(d[ée]mocratique du congo|\brdc\b|\bdrc\b|kinshasa|congo[- ]kinshasa)/i
+const provider = ref('stripe')
+const overview = ref(null)
+const selectedPlan = ref('standard')
+const months = ref(1)
+const flexCurrency = ref('USD')
+const method = ref('mobile')
+const phone = ref('')
+const flexBusy = ref(false)
+const flexStatus = ref(null)
+
+const flexEnabled = computed(() => Boolean(overview.value?.flexpaie?.enabled))
+const currencies = computed(() => Object.keys(overview.value?.flexpaie?.prices || {}))
+const priceTable = computed(() => overview.value?.flexpaie?.prices?.[flexCurrency.value] || {})
+const flexPlans = computed(() => [
+  { key: 'entree', price: priceTable.value['entrée'], title: 'billing.entreeTitle', desc: 'billing.entreeDesc', features: ['billing.entreeF1', 'billing.entreeF2', 'billing.entreeF3'] },
+  { key: 'standard', price: priceTable.value.standard, title: 'billing.standardTitle', desc: 'billing.standardDesc', features: ['billing.standardF1', 'billing.standardF2', 'billing.standardF3'] },
+  { key: 'pro', price: priceTable.value.pro, title: 'billing.proTitle', desc: 'billing.proDesc', features: ['billing.proF1', 'billing.proF2', 'billing.proF3'] },
+])
+// Totals come from the server (prepayment discounts included) so the page shows
+// exactly what FlexPaie will charge.
+const PLAN_KEY = { entree: 'entrée', standard: 'standard', pro: 'pro' }
+const total = computed(() => {
+  const t = overview.value?.flexpaie?.totals?.[flexCurrency.value]?.[PLAN_KEY[selectedPlan.value]]?.[months.value]
+  if (t !== undefined) return t
+  const plan = flexPlans.value.find((p) => p.key === selectedPlan.value)
+  return (plan?.price || 0) * months.value
+})
+function durationLabel(m) {
+  const base = t('billing.monthsOption', { n: m })
+  if (m === 1) return base
+  if (m === 12) return `${base} · ${t('billing.twoFree')}`
+  const factor = overview.value?.flexpaie?.monthFactors?.[m]
+  return factor && factor < 1 ? `${base} · −${Math.round((1 - factor) * 100)} %` : base
+}
+
+const formatDate = (value) => new Date(value).toLocaleDateString(locale.value === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+function formatMoney(amount, currency) {
+  if (amount === undefined || amount === null) return '—'
+  return currency === 'CDF'
+    ? `${Math.round(amount).toLocaleString('fr-FR')} FC`
+    : `$${Number(amount).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
+}
+
+const accessLine = computed(() => {
+  const c = overview.value?.company
+  if (!c || c.billing_provider !== 'flexpaie') return ''
+  if (c.paid_until && new Date(c.paid_until) > new Date()) return t('billing.accessUntil', { date: formatDate(c.paid_until) })
+  if (c.trial_ends_at && new Date(c.trial_ends_at + 'Z') > new Date()) return t('billing.trialUntil', { date: formatDate(c.trial_ends_at + 'Z') })
+  return ''
+})
+
+async function loadOverview() {
+  try {
+    const res = await axios.get(`${apiBase}/billing/overview`, authHeaders())
+    overview.value = res.data
+    const c = res.data.company || {}
+    if (c.billing_provider === 'flexpaie' || DRC.test(c.country || '')) provider.value = 'flexpaie'
+    if (c.currency === 'CDF' && currencies.value.includes('CDF')) flexCurrency.value = 'CDF'
+    if (!currencies.value.includes(flexCurrency.value) && currencies.value.length) flexCurrency.value = currencies.value[0]
+  } catch (err) {
+    console.error('Aperçu abonnement indisponible', err)
+  }
+}
+
+function unlockDashboard(company) {
+  localStorage.setItem('is_premium', company?.is_premium ? 'true' : 'false')
+  if (company?.plan_type) localStorage.setItem('plan_type', company.plan_type)
+  if (company?.chosen_plan) localStorage.setItem('chosen_plan', company.chosen_plan)
+}
+
+let pollTimer = null
+async function pollPayment(reference, attempt = 0) {
+  clearTimeout(pollTimer)
+  try {
+    const res = await axios.get(`${apiBase}/billing/flexpaie/payments/${reference}`, authHeaders())
+    const { status, company } = res.data
+    if (status === 'paid') {
+      unlockDashboard(company)
+      flexStatus.value = { kind: 'success', text: t('billing.paid', { date: formatDate(company.paid_until) }) }
+      flexBusy.value = false
+      setTimeout(() => router.push('/dashboard'), 2500)
+      return
+    }
+    if (status === 'failed' || status === 'cancelled' || status === 'refunded') {
+      flexStatus.value = { kind: 'error', text: t(status === 'cancelled' ? 'billing.cancelled' : 'billing.failed') }
+      flexBusy.value = false
+      return
+    }
+  } catch (err) {
+    console.error('Vérification FlexPaie', err)
+  }
+  if (attempt >= 45) {
+    flexStatus.value = { kind: 'info', text: t('billing.stillPending') }
+    flexBusy.value = false
+    return
+  }
+  pollTimer = setTimeout(() => pollPayment(reference, attempt + 1), 4000)
+}
+
+async function payWithFlexpaie() {
+  flexBusy.value = true
+  errorMessage.value = ''
+  flexStatus.value = null
+  try {
+    const res = await axios.post(
+      `${apiBase}/billing/flexpaie/checkout`,
+      { plan: selectedPlan.value, months: months.value, currency: flexCurrency.value, method: method.value, phone: phone.value },
+      authHeaders(),
+    )
+    if (res.data.method === 'card' && res.data.url) {
+      window.location.href = res.data.url
+      return
+    }
+    flexStatus.value = { kind: 'waiting', text: t('billing.waitingPhone', { phone: phone.value }) }
+    pollPayment(res.data.reference)
+  } catch (err) {
+    errorMessage.value = err.response?.data?.error || t('billing.flexError')
+    flexBusy.value = false
+  }
+}
+
+async function startTrial() {
+  flexBusy.value = true
+  errorMessage.value = ''
+  try {
+    const res = await axios.post(`${apiBase}/billing/flexpaie/trial`, { plan: selectedPlan.value }, authHeaders())
+    unlockDashboard(res.data.company)
+    router.push('/dashboard')
+  } catch (err) {
+    errorMessage.value = err.response?.data?.error || t('billing.flexError')
+    flexBusy.value = false
+  }
+}
+
+onMounted(async () => {
+  await loadOverview()
+  // Back from the FlexPaie card page: ?flexpaie=approved|cancelled|declined&ref=…
+  const ref_ = route.query.ref
+  if (route.query.flexpaie && typeof ref_ === 'string') {
+    provider.value = 'flexpaie'
+    router.replace({ query: {} })
+    if (route.query.flexpaie === 'cancelled') flexStatus.value = { kind: 'error', text: t('billing.cancelled') }
+    else {
+      flexBusy.value = true
+      flexStatus.value = { kind: 'waiting', text: t('billing.checking') }
+    }
+    pollPayment(ref_)
+  }
+})
+onBeforeUnmount(() => clearTimeout(pollTimer))
 </script>
 
 <style scoped>
@@ -241,6 +497,35 @@ const handleSubscription = async (priceId) => {
   color: #000000;
   box-shadow: 0 4px 12px rgba(255, 255, 255, 0.1);
 }
+
+.provider-switch { display: inline-flex; flex-wrap: wrap; gap: 6px; background: #111; border: 1px solid #333; border-radius: 14px; padding: 6px; margin-bottom: 28px; }
+.provider-btn { background: transparent; border: none; color: #a0a0a0; padding: 12px 18px; border-radius: 10px; font-weight: bold; font-family: inherit; font-size: 0.95rem; cursor: pointer; }
+.provider-btn.active { background: #fff; color: #000; }
+.flex-section { width: 100%; max-width: 1100px; display: flex; flex-direction: column; align-items: center; }
+.flex-intro { color: #a0a0a0; max-width: 640px; line-height: 1.5; margin: 0 0 18px; }
+.access-line { color: #6ee7b7; font-weight: bold; margin: 0 0 18px; }
+.flex-disabled { color: #fffa00; margin: 10px 0 30px; }
+.flex-status { max-width: 640px; width: 100%; box-sizing: border-box; padding: 14px 18px; border-radius: 10px; margin-bottom: 26px; display: flex; align-items: center; justify-content: center; gap: 12px; font-weight: 600; }
+.flex-status.waiting, .flex-status.info { background: rgba(255,255,255,0.06); border: 1px solid #444; color: #eee; }
+.flex-status.success { background: rgba(16,185,129,0.12); border: 1px solid #10b981; color: #6ee7b7; }
+.flex-status.error { background: rgba(220,38,38,0.1); border: 1px solid #dc2626; color: #fca5a5; }
+.flex-section .plans-grid { margin-top: 22px; }
+.flex-plan { font-family: inherit; color: inherit; cursor: pointer; }
+.flex-plan .features-list { margin-bottom: 0; }
+.plan-card.selected { border-color: #fff; box-shadow: 0 0 0 2px #fff, 0 10px 30px rgba(0,0,0,0.5); }
+.plan-card.featured.selected { box-shadow: 0 0 0 2px #fffa00, 0 15px 40px rgba(255,250,0,0.15); }
+.flex-form { width: 100%; max-width: 520px; margin-top: 40px; background: #1c1c1e; border: 1px solid #333; border-radius: 16px; padding: 28px; box-sizing: border-box; text-align: left; display: flex; flex-direction: column; gap: 18px; }
+.flex-row { display: flex; gap: 16px; }
+.flex-row label, .phone-field { flex: 1; display: flex; flex-direction: column; gap: 6px; color: #d1d1d1; font-size: 0.9rem; font-weight: 600; }
+.flex-form select, .flex-form input[type="tel"] { background: #0f0f0f; color: #fff; border: 1px solid #444; border-radius: 8px; padding: 12px; font-family: inherit; font-size: 1rem; }
+.method-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.method-label { color: #d1d1d1; font-size: 0.9rem; font-weight: 600; width: 100%; }
+.method-option { flex: 1; min-width: 160px; display: flex; align-items: center; gap: 8px; border: 1px solid #444; border-radius: 8px; padding: 12px; cursor: pointer; color: #d1d1d1; }
+.method-option.active { border-color: #fffa00; color: #fff; }
+.total-row { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid #333; padding-top: 16px; color: #a0a0a0; }
+.total-row strong { color: #fff; font-size: 1.6rem; }
+.trial-box { border-top: 1px solid #333; padding-top: 18px; }
+.trial-box p { color: #888; font-size: 0.85rem; margin: 10px 0 0; line-height: 1.45; }
 
 .error-banner { 
   max-width: 600px; 
@@ -411,6 +696,10 @@ const handleSubscription = async (priceId) => {
 }
 
 @media (max-width: 768px) {
+  .provider-switch { width: 100%; }
+  .provider-btn { flex: 1 1 100%; }
+  .flex-row { flex-direction: column; }
+  .flex-form { padding: 20px 16px; }
   .billing-container {
     padding: 32px 14px;
   }
