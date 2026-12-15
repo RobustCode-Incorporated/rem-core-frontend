@@ -167,7 +167,7 @@
             <label>
               {{ $t('billing.duration') }}
               <select v-model.number="months">
-                <option v-for="m in overview.flexpaie.months" :key="m" :value="m">{{ $t('billing.monthsOption', { n: m }) }}</option>
+                <option v-for="m in overview.flexpaie.months" :key="m" :value="m">{{ durationLabel(m) }}</option>
               </select>
             </label>
             <label v-if="currencies.length > 1">
@@ -287,10 +287,22 @@ const flexPlans = computed(() => [
   { key: 'standard', price: priceTable.value.standard, title: 'billing.standardTitle', desc: 'billing.standardDesc', features: ['billing.standardF1', 'billing.standardF2', 'billing.standardF3'] },
   { key: 'pro', price: priceTable.value.pro, title: 'billing.proTitle', desc: 'billing.proDesc', features: ['billing.proF1', 'billing.proF2', 'billing.proF3'] },
 ])
+// Totals come from the server (prepayment discounts included) so the page shows
+// exactly what FlexPaie will charge.
+const PLAN_KEY = { entree: 'entrée', standard: 'standard', pro: 'pro' }
 const total = computed(() => {
+  const t = overview.value?.flexpaie?.totals?.[flexCurrency.value]?.[PLAN_KEY[selectedPlan.value]]?.[months.value]
+  if (t !== undefined) return t
   const plan = flexPlans.value.find((p) => p.key === selectedPlan.value)
   return (plan?.price || 0) * months.value
 })
+function durationLabel(m) {
+  const base = t('billing.monthsOption', { n: m })
+  if (m === 1) return base
+  if (m === 12) return `${base} · ${t('billing.twoFree')}`
+  const factor = overview.value?.flexpaie?.monthFactors?.[m]
+  return factor && factor < 1 ? `${base} · −${Math.round((1 - factor) * 100)} %` : base
+}
 
 const formatDate = (value) => new Date(value).toLocaleDateString(locale.value === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
 function formatMoney(amount, currency) {
@@ -314,6 +326,7 @@ async function loadOverview() {
     overview.value = res.data
     const c = res.data.company || {}
     if (c.billing_provider === 'flexpaie' || DRC.test(c.country || '')) provider.value = 'flexpaie'
+    if (c.currency === 'CDF' && currencies.value.includes('CDF')) flexCurrency.value = 'CDF'
     if (!currencies.value.includes(flexCurrency.value) && currencies.value.length) flexCurrency.value = currencies.value[0]
   } catch (err) {
     console.error('Aperçu abonnement indisponible', err)

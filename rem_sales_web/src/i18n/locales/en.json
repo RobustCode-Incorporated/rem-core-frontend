@@ -28,7 +28,7 @@
     "stripeError": "Unable to initiate the Stripe payment session. Please try again.",
     "methodStripe": "International card · Stripe",
     "methodFlexpaie": "Mobile money & DRC card · FlexPaie",
-    "flexIntro": "Pay in USD with M-Pesa, Airtel Money, Orange Money, Afrimoney or Visa / Mastercard. Each payment extends your access by the months you choose.",
+    "flexIntro": "Pay in US dollars or Congolese francs with M-Pesa, Airtel Money, Orange Money, Afrimoney or Visa / Mastercard. Each payment extends your access; paying several months ahead costs less.",
     "flexNotEnabled": "FlexPaie payment will be available very soon.",
     "duration": "Duration",
     "monthsOption": "{n} months",
@@ -51,7 +51,8 @@
     "flexError": "Could not start the FlexPaie payment. Please try again.",
     "accessUntil": "Access paid until {date}",
     "trialUntil": "Free trial until {date}",
-    "renewTitle": "Renew my subscription"
+    "renewTitle": "Renew my subscription",
+    "twoFree": "2 months free"
   },
   "legal": {
     "title": "Data Privacy and Processing Commitment – SME Registrations",

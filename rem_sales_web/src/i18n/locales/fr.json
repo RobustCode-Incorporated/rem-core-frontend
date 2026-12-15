@@ -28,7 +28,7 @@
     "stripeError": "Impossible d'initier la session de paiement avec Stripe. Veuillez réessayer.",
     "methodStripe": "Carte internationale · Stripe",
     "methodFlexpaie": "Mobile money & carte RDC · FlexPaie",
-    "flexIntro": "Payez en USD par M-Pesa, Airtel Money, Orange Money, Afrimoney ou carte Visa / Mastercard. Chaque paiement prolonge votre accès du nombre de mois choisi.",
+    "flexIntro": "Payez en dollars ou en francs congolais par M-Pesa, Airtel Money, Orange Money, Afrimoney ou carte Visa / Mastercard. Chaque paiement prolonge votre accès ; payer plusieurs mois d'avance coûte moins cher.",
     "flexNotEnabled": "Le paiement FlexPaie sera disponible très bientôt.",
     "duration": "Durée",
     "monthsOption": "{n} mois",
@@ -51,7 +51,8 @@
     "flexError": "Impossible de lancer le paiement FlexPaie. Réessayez.",
     "accessUntil": "Accès payé jusqu'au {date}",
     "trialUntil": "Essai gratuit jusqu'au {date}",
-    "renewTitle": "Renouveler mon abonnement"
+    "renewTitle": "Renouveler mon abonnement",
+    "twoFree": "2 mois offerts"
   },
   "legal": {
     "title": "Engagement de confidentialité et de traitement des données – Inscriptions PME",
