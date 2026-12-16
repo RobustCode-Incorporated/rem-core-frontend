@@ -206,7 +206,7 @@ const handleLogin = async () => {
 .oauth-divider { display: flex; align-items: center; gap: 12px; margin: 22px 0 16px; color: #999; font-size: 0.85rem; }
 .oauth-divider::before, .oauth-divider::after { content: ''; flex: 1; height: 1px; background: #e2e2e2; }
 .oauth-buttons { display: flex; flex-direction: column; gap: 10px; }
-.oauth-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px; background: #fff; color: #000; border: 1px solid #ddd; border-radius: 8px; font-weight: 600; cursor: pointer; font-family: inherit; font-size: 0.95rem; }
+.oauth-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px; background: #fff; color: #000; border: 1px solid #ddd; border-radius: 8px; font-weight: 500; cursor: pointer; font-family: inherit; font-size: 0.95rem; }
 .oauth-btn:hover { border-color: #000; }
 .oauth-icon { width: 20px; height: 20px; }
 .register-text { margin-top: 20px; text-align: center; color: #707070; }

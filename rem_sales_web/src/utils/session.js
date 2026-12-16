@@ -23,7 +23,7 @@ export function storeSession(data, router) {
   else router.push('/dashboard')
 }
 
-export const apiUrl = () => import.meta.env.VITE_API_URL || 'https://rem-core-backend.onrender.com/api'
+export const apiUrl = () => import.meta.env.VITE_API_URL || '/api'
 
 export function startOAuth(provider) {
   window.location.href = `${apiUrl()}/auth/oauth/${provider}/start`
