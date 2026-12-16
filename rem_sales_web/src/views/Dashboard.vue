@@ -138,7 +138,7 @@ const formattedTargetPlan = computed(() => {
 onMounted(async () => {
   const companyId = localStorage.getItem('companyId')
   const token = localStorage.getItem('token')
-  const apiUrl = import.meta.env.VITE_API_URL || 'https://rem-core-backend.onrender.com/api'
+  const apiUrl = import.meta.env.VITE_API_URL || '/api'
 
   if (route.query.status === 'success') {
     const chosenPlan = route.query.chosen_plan || 'entrée'
@@ -199,7 +199,7 @@ const openingFinance = ref(false)
 const openFinance = async () => {
   openingFinance.value = true
   try {
-    const apiUrl = import.meta.env.VITE_API_URL || 'https://rem-core-backend.onrender.com/api'
+    const apiUrl = import.meta.env.VITE_API_URL || '/api'
     const response = await axios.post(`${apiUrl}/auth/finance-handoff`, {}, {
       headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
     })

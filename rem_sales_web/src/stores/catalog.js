@@ -37,7 +37,7 @@ export const useCatalogStore = defineStore('catalog', {
       
       try {
         // 🎯 CORRECTION CHIRURGICALE : Utilisation de VITE_API_URL + Fallback de sécurité
-        const apiUrl = import.meta.env.VITE_API_URL || 'https://rem-core-backend.onrender.com/api'
+        const apiUrl = import.meta.env.VITE_API_URL || '/api'
         
         const companyId = localStorage.getItem('companyId')
         const token = localStorage.getItem('token')
@@ -72,7 +72,7 @@ export const useCatalogStore = defineStore('catalog', {
       
       try {
         // 🎯 CORRECTION CHIRURGICALE : Utilisation de VITE_API_URL + Fallback de sécurité
-        const apiUrl = import.meta.env.VITE_API_URL || 'https://rem-core-backend.onrender.com/api'
+        const apiUrl = import.meta.env.VITE_API_URL || '/api'
         
         const companyId = localStorage.getItem('companyId')
         const token = localStorage.getItem('token')
