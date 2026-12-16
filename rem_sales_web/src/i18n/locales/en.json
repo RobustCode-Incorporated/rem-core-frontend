@@ -488,5 +488,50 @@
       "expired": "The sign-in link has expired. Please start again.",
       "default": "Sign-in failed. Please start again."
     }
+  },
+  "credits": {
+    "tab": "REM Finance — credits",
+    "intro": "REM Finance is pay-as-you-go, with prepaid credits. Buy a pack with mobile money or card, in US dollars or Congolese francs: each REM Finance action uses a few credits.",
+    "costsTitle": "Cost per action",
+    "costs": {
+      "document": "Document: 2 credits",
+      "statement": "Bank statement: 5 credits",
+      "paymentOrder": "Payment order: 2 credits",
+      "closingExport": "Closing export: 5 credits",
+      "report": "Report: 10 credits"
+    },
+    "balance": "Balance",
+    "count": "no credits | {n} credit | {n} credits",
+    "expiresOn": "Valid until {date}",
+    "validityNote": "{welcome} free credits when you start. Valid for {months} months; every purchase extends the expiry of the whole balance.",
+    "included": "REM Finance is included for your company: no credits are counted.",
+    "bonus": "+{n} % free",
+    "packs": {
+      "decouverte": "Discovery",
+      "mini": "Mini",
+      "essentiel": "Essential",
+      "pro": "Pro",
+      "business": "Business",
+      "entreprise": "Enterprise"
+    },
+    "buy": "Buy {credits} · {amount}",
+    "adminOnly": "Only the company administrator can buy credits.",
+    "paid": "Payment confirmed: {credits} added. New balance: {balance}.",
+    "exhaustedNotice": "Your REM Finance credits have run out. Top up to keep using REM Finance.",
+    "historyTitle": "Latest activity",
+    "historyEmpty": "No activity yet.",
+    "kinds": {
+      "welcome": "Welcome credits",
+      "purchase": "Purchase",
+      "consume": "Usage",
+      "refund": "Refund",
+      "expire": "Expiry",
+      "adjust": "Adjustment"
+    },
+    "loadError": "Could not load your REM Finance credits.",
+    "exhaustedTitle": "Your REM Finance credits have run out",
+    "exhaustedText": "Top up your balance to keep using REM Finance.",
+    "recharge": "Top up my credits",
+    "dismiss": "Close"
   }
 }

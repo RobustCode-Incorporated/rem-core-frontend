@@ -17,6 +17,9 @@
       <button type="button" :class="['provider-btn', { active: provider === 'stripe' }]" @click="provider = 'stripe'">
         {{ $t('billing.methodStripe') }}
       </button>
+      <button v-if="showFinanceTab" type="button" :class="['provider-btn', { active: provider === 'finance' }]" @click="provider = 'finance'">
+        {{ $t('credits.tab') }}
+      </button>
     </div>
 
     <template v-if="provider === 'stripe'">
@@ -126,7 +129,7 @@
 
     <!-- FlexPaie : mobile money & carte (RDC). Pas de prélèvement automatique :
          chaque paiement prolonge l'accès du nombre de mois choisi. -->
-    <section v-else class="flex-section">
+    <section v-else-if="provider === 'flexpaie'" class="flex-section">
       <p class="flex-intro">{{ $t('billing.flexIntro') }}</p>
 
       <p v-if="accessLine" class="access-line">{{ accessLine }}</p>
@@ -210,6 +213,113 @@
         </div>
       </template>
     </section>
+
+    <!-- REM Finance : jetons prépayés, comptés uniquement pour les entreprises en RDC. -->
+    <section v-else-if="provider === 'finance'" class="flex-section credits-section">
+      <p v-if="credits && !credits.metered" class="flex-intro">{{ $t('credits.included') }}</p>
+      <p v-else-if="creditsError" class="flex-disabled">{{ creditsError }}</p>
+      <div v-else-if="!credits" class="flex-status waiting"><span class="loader"></span></div>
+
+      <template v-else>
+        <p class="flex-intro">{{ $t('credits.intro') }}</p>
+
+        <div class="credit-balance">
+          <span class="credit-balance-label">{{ $t('credits.balance') }}</span>
+          <strong class="credit-balance-value">{{ $t('credits.count', credits.balance) }}</strong>
+          <span v-if="credits.expiresAt && credits.balance > 0" class="credit-balance-expiry">
+            {{ $t('credits.expiresOn', { date: formatDate(credits.expiresAt) }) }}
+          </span>
+        </div>
+        <p class="credit-note">{{ $t('credits.validityNote', { welcome: credits.welcomeCredits, months: credits.validityMonths }) }}</p>
+
+        <div v-if="creditStatus" :class="['flex-status', creditStatus.kind]">
+          <span v-if="creditStatus.kind === 'waiting'" class="loader"></span>
+          {{ creditStatus.text }}
+        </div>
+
+        <p v-if="!credits.paymentEnabled" class="flex-disabled">{{ $t('billing.flexNotEnabled') }}</p>
+        <p v-else-if="!credits.canPurchase" class="flex-disabled">{{ $t('credits.adminOnly') }}</p>
+
+        <div class="plans-grid credit-packs">
+          <button
+            v-for="pack in credits.packs"
+            :key="pack.id"
+            type="button"
+            :disabled="!canBuyCredits"
+            :class="['plan-card', 'flex-plan', 'credit-pack', { selected: creditPack === pack.id }]"
+            @click="creditPack = pack.id"
+          >
+            <div v-if="pack.bonusPercent > 0" class="pop-badge">{{ $t('credits.bonus', { n: pack.bonusPercent }) }}</div>
+            <div class="plan-header">
+              <h3>{{ $t(`credits.packs.${pack.id}`) }}</h3>
+              <p class="plan-desc">{{ $t('credits.count', pack.credits) }}</p>
+            </div>
+            <div class="credit-prices">
+              <span v-for="(c, i) in creditCurrencies" :key="c" :class="i === 0 ? 'credit-price-main' : 'credit-price-alt'">
+                {{ formatMoney(packAmount(pack, c), c) }}
+              </span>
+            </div>
+          </button>
+        </div>
+
+        <div v-if="canBuyCredits && selectedPack" class="flex-form">
+          <div class="flex-row">
+            <label>
+              {{ $t('billing.currency') }}
+              <select v-model="creditCurrency">
+                <option v-for="c in creditCurrencies" :key="c" :value="c">{{ c }}</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="method-row">
+            <span class="method-label">{{ $t('billing.payWith') }}</span>
+            <label :class="['method-option', { active: creditMethod === 'mobile' }]">
+              <input v-model="creditMethod" type="radio" value="mobile" /> {{ $t('billing.mobile') }}
+            </label>
+            <label :class="['method-option', { active: creditMethod === 'card' }]">
+              <input v-model="creditMethod" type="radio" value="card" /> {{ $t('billing.card') }}
+            </label>
+          </div>
+
+          <label v-if="creditMethod === 'mobile'" class="phone-field">
+            {{ $t('billing.phoneLabel') }}
+            <input v-model="creditPhone" type="tel" inputmode="tel" :placeholder="$t('billing.phonePlaceholder')" />
+          </label>
+
+          <div class="total-row">
+            <span>{{ $t('billing.total') }}</span>
+            <strong>{{ formatMoney(packAmount(selectedPack, creditCurrency), creditCurrency) }}</strong>
+          </div>
+
+          <button type="button" class="btn-plan featured-btn" :disabled="creditBusy || (creditMethod === 'mobile' && !creditPhone)" @click="buyCredits">
+            <span v-if="creditBusy" class="loader loader-dark"></span>
+            <span v-else>{{ $t('credits.buy', { credits: $t('credits.count', selectedPack.credits), amount: formatMoney(packAmount(selectedPack, creditCurrency), creditCurrency) }) }}</span>
+          </button>
+        </div>
+
+        <div class="credit-costs">
+          <h4>{{ $t('credits.costsTitle') }}</h4>
+          <ul>
+            <li v-for="key in ['document', 'statement', 'paymentOrder', 'closingExport', 'report']" :key="key">{{ $t(`credits.costs.${key}`) }}</li>
+          </ul>
+        </div>
+
+        <div class="credit-history">
+          <h4>{{ $t('credits.historyTitle') }}</h4>
+          <p v-if="!credits.history.length" class="credit-note">{{ $t('credits.historyEmpty') }}</p>
+          <table v-else>
+            <tbody>
+              <tr v-for="(row, i) in credits.history" :key="i">
+                <td>{{ formatDate(row.createdAt) }}</td>
+                <td>{{ $t(`credits.kinds.${row.kind}`) }}<span v-if="row.action" class="credit-action"> · {{ row.action }}</span></td>
+                <td :class="['credit-delta', row.delta >= 0 ? 'plus' : 'minus']">{{ row.delta > 0 ? '+' : '' }}{{ row.delta }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
+    </section>
   </div>
 </template>
 
@@ -218,6 +328,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
+import { apiUrl } from '../utils/session'
 
 const { t, locale } = useI18n()
 
@@ -265,7 +376,7 @@ const handleSubscription = async (priceId) => {
 // ── FlexPaie ────────────────────────────────────────────────────────────────
 const route = useRoute()
 const router = useRouter()
-const apiBase = import.meta.env.VITE_API_URL
+const apiBase = apiUrl()
 const authHeaders = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } })
 
 const DRC = /(d[ée]mocratique du congo|\brdc\b|\bdrc\b|kinshasa|congo[- ]kinshasa)/i
@@ -339,33 +450,46 @@ function unlockDashboard(company) {
   if (company?.chosen_plan) localStorage.setItem('chosen_plan', company.chosen_plan)
 }
 
+// Polls a FlexPaie payment every 4 s (up to 45 tries). The same route serves the
+// subscription and the REM Finance credit packs; `product` says which part of the
+// page shows the result.
 let pollTimer = null
-async function pollPayment(reference, attempt = 0) {
+async function pollPayment(reference, attempt = 0, product = 'subscription') {
   clearTimeout(pollTimer)
+  const forCredits = product === 'finance_credits'
+  const setStatus = (value) => { if (forCredits) creditStatus.value = value; else flexStatus.value = value }
+  const setBusy = (value) => { if (forCredits) creditBusy.value = value; else flexBusy.value = value }
   try {
     const res = await axios.get(`${apiBase}/billing/flexpaie/payments/${reference}`, authHeaders())
     const { status, company } = res.data
     if (status === 'paid') {
+      setBusy(false)
+      if (forCredits) {
+        const before = credits.value?.balance ?? 0
+        await loadCredits()
+        const after = credits.value?.balance ?? before
+        setStatus({ kind: 'success', text: t('credits.paid', { credits: t('credits.count', Math.max(after - before, 0)), balance: t('credits.count', after) }) })
+        return
+      }
       unlockDashboard(company)
-      flexStatus.value = { kind: 'success', text: t('billing.paid', { date: formatDate(company.paid_until) }) }
-      flexBusy.value = false
+      setStatus({ kind: 'success', text: t('billing.paid', { date: formatDate(company.paid_until) }) })
       setTimeout(() => router.push('/dashboard'), 2500)
       return
     }
     if (status === 'failed' || status === 'cancelled' || status === 'refunded') {
-      flexStatus.value = { kind: 'error', text: t(status === 'cancelled' ? 'billing.cancelled' : 'billing.failed') }
-      flexBusy.value = false
+      setStatus({ kind: 'error', text: t(status === 'cancelled' ? 'billing.cancelled' : 'billing.failed') })
+      setBusy(false)
       return
     }
   } catch (err) {
     console.error('Vérification FlexPaie', err)
   }
   if (attempt >= 45) {
-    flexStatus.value = { kind: 'info', text: t('billing.stillPending') }
-    flexBusy.value = false
+    setStatus({ kind: 'info', text: t('billing.stillPending') })
+    setBusy(false)
     return
   }
-  pollTimer = setTimeout(() => pollPayment(reference, attempt + 1), 4000)
+  pollTimer = setTimeout(() => pollPayment(reference, attempt + 1, product), 4000)
 }
 
 async function payWithFlexpaie() {
@@ -403,20 +527,82 @@ async function startTrial() {
   }
 }
 
-onMounted(async () => {
-  await loadOverview()
-  // Back from the FlexPaie card page: ?flexpaie=approved|cancelled|declined&ref=…
-  const ref_ = route.query.ref
-  if (route.query.flexpaie && typeof ref_ === 'string') {
-    provider.value = 'flexpaie'
-    router.replace({ query: {} })
-    if (route.query.flexpaie === 'cancelled') flexStatus.value = { kind: 'error', text: t('billing.cancelled') }
-    else {
-      flexBusy.value = true
-      flexStatus.value = { kind: 'waiting', text: t('billing.checking') }
-    }
-    pollPayment(ref_)
+// ── REM Finance : jetons ────────────────────────────────────────────────────
+const credits = ref(null)
+const creditsError = ref('')
+const financeRequested = ref(route.query.tab === 'finance')
+const creditPack = ref('essentiel')
+const creditCurrency = ref('USD')
+const creditMethod = ref('mobile')
+const creditPhone = ref('')
+const creditBusy = ref(false)
+const creditStatus = ref(null)
+
+const showFinanceTab = computed(() => Boolean(credits.value?.metered) || financeRequested.value)
+const canBuyCredits = computed(() => Boolean(credits.value?.canPurchase && credits.value?.paymentEnabled))
+// Both prices on every pack; francs first for a company that keeps its books in CDF.
+const creditCurrencies = computed(() => (credits.value?.currency === 'CDF' ? ['CDF', 'USD'] : ['USD', 'CDF']))
+const selectedPack = computed(() => credits.value?.packs?.find((p) => p.id === creditPack.value) || null)
+const packAmount = (pack, currency) => (currency === 'CDF' ? pack.cdf : pack.usd)
+
+async function loadCredits() {
+  try {
+    const res = await axios.get(`${apiBase}/billing/finance-credits`, authHeaders())
+    credits.value = res.data
+    creditsError.value = ''
+  } catch (err) {
+    console.error('Jetons REM Finance indisponibles', err)
+    creditsError.value = err.response?.data?.error || t('credits.loadError')
   }
+}
+
+async function buyCredits() {
+  creditBusy.value = true
+  errorMessage.value = ''
+  creditStatus.value = null
+  try {
+    const res = await axios.post(
+      `${apiBase}/billing/finance-credits/checkout`,
+      { pack: creditPack.value, currency: creditCurrency.value, method: creditMethod.value, phone: creditPhone.value },
+      authHeaders(),
+    )
+    if (res.data.method === 'card' && res.data.url) {
+      window.location.href = res.data.url
+      return
+    }
+    creditStatus.value = { kind: 'waiting', text: t('billing.waitingPhone', { phone: creditPhone.value }) }
+    pollPayment(res.data.reference, 0, 'finance_credits')
+  } catch (err) {
+    creditStatus.value = { kind: 'error', text: err.response?.data?.error || t('billing.flexError') }
+    creditBusy.value = false
+  }
+}
+
+onMounted(async () => {
+  const query = { ...route.query }
+  await Promise.all([loadOverview(), loadCredits()])
+  if (credits.value?.currency === 'CDF') creditCurrency.value = 'CDF'
+  const forCredits = query.tab === 'finance'
+  if (forCredits) provider.value = 'finance'
+  if (query.finance === 'credits_exhausted') {
+    provider.value = 'finance'
+    financeRequested.value = true
+    creditStatus.value = { kind: 'error', text: t('credits.exhaustedNotice') }
+  }
+  // Back from the FlexPaie card page: ?[tab=finance&]flexpaie=approved|cancelled|declined&ref=…
+  const ref_ = query.ref
+  if (query.flexpaie && typeof ref_ === 'string') {
+    if (!forCredits) provider.value = 'flexpaie'
+    const setStatus = (value) => { if (forCredits) creditStatus.value = value; else flexStatus.value = value }
+    if (query.flexpaie === 'cancelled') setStatus({ kind: 'error', text: t('billing.cancelled') })
+    else {
+      if (forCredits) creditBusy.value = true
+      else flexBusy.value = true
+      setStatus({ kind: 'waiting', text: t('billing.checking') })
+    }
+    pollPayment(ref_, 0, forCredits ? 'finance_credits' : 'subscription')
+  }
+  if (Object.keys(query).length) router.replace({ query: {} })
 })
 onBeforeUnmount(() => clearTimeout(pollTimer))
 </script>
@@ -526,6 +712,30 @@ onBeforeUnmount(() => clearTimeout(pollTimer))
 .total-row strong { color: #fff; font-size: 1.6rem; }
 .trial-box { border-top: 1px solid #333; padding-top: 18px; }
 .trial-box p { color: #888; font-size: 0.85rem; margin: 10px 0 0; line-height: 1.45; }
+
+.credits-section .plans-grid { gap: 22px; }
+.credit-balance { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 12px; background: #1c1c1e; border: 1px solid #333; border-radius: 16px; padding: 18px 26px; margin-bottom: 10px; }
+.credit-balance-label { color: #a0a0a0; font-weight: 600; }
+.credit-balance-value { font-size: 2rem; color: #fffa00; }
+.credit-balance-expiry { color: #a0a0a0; font-size: 0.9rem; }
+.credit-note { color: #888; font-size: 0.85rem; margin: 0 0 18px; max-width: 640px; line-height: 1.45; }
+.credit-pack { max-width: 230px; padding: 30px 20px 22px; }
+.credit-pack .plan-header { margin-bottom: 14px; }
+.credit-pack .plan-header h3 { font-size: 1.25rem; }
+.credit-pack .plan-desc { color: #d1d1d1; font-size: 1rem; font-weight: 600; }
+.credit-pack:disabled { cursor: default; }
+.credit-prices { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #333; padding-top: 14px; }
+.credit-price-main { font-size: 1.6rem; font-weight: 800; color: #fff; }
+.credit-price-alt { color: #888; font-size: 0.95rem; }
+.credit-costs, .credit-history { width: 100%; max-width: 520px; margin-top: 30px; text-align: left; }
+.credit-costs h4, .credit-history h4 { font-family: 'Ysabeau Office', sans-serif; font-weight: 400; font-size: 1.2rem; margin: 0 0 10px; color: #fff; }
+.credit-costs ul { list-style: none; padding: 0; margin: 0; color: #d1d1d1; display: grid; gap: 6px; }
+.credit-history table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.credit-history td { border-bottom: 1px solid #2a2a2a; padding: 10px 6px; color: #d1d1d1; }
+.credit-action { color: #777; font-size: 0.8rem; }
+.credit-delta { text-align: right; font-weight: 700; white-space: nowrap; }
+.credit-delta.plus { color: #6ee7b7; }
+.credit-delta.minus { color: #fca5a5; }
 
 .error-banner { 
   max-width: 600px; 

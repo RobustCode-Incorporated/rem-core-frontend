@@ -488,5 +488,50 @@
       "expired": "Le lien de connexion a expiré. Recommencez.",
       "default": "La connexion n'a pas abouti. Recommencez."
     }
+  },
+  "credits": {
+    "tab": "REM Finance — jetons",
+    "intro": "REM Finance se paie à l'usage, avec des jetons prépayés. Achetez un pack par mobile money ou carte, en dollars ou en francs congolais : chaque action REM Finance consomme quelques jetons.",
+    "costsTitle": "Coût des actions",
+    "costs": {
+      "document": "Document : 2 jetons",
+      "statement": "Relevé bancaire : 5 jetons",
+      "paymentOrder": "Ordre de paiement : 2 jetons",
+      "closingExport": "Export de clôture : 5 jetons",
+      "report": "Rapport : 10 jetons"
+    },
+    "balance": "Solde",
+    "count": "aucun jeton | {n} jeton | {n} jetons",
+    "expiresOn": "Valables jusqu'au {date}",
+    "validityNote": "{welcome} jetons offerts à l'ouverture. Validité : {months} mois ; chaque achat repousse l'expiration de tout le solde.",
+    "included": "REM Finance est inclus pour votre entreprise : aucun jeton n'est décompté.",
+    "bonus": "+{n} % offerts",
+    "packs": {
+      "decouverte": "Découverte",
+      "mini": "Mini",
+      "essentiel": "Essentiel",
+      "pro": "Pro",
+      "business": "Business",
+      "entreprise": "Entreprise"
+    },
+    "buy": "Acheter {credits} · {amount}",
+    "adminOnly": "Seul l'administrateur de l'entreprise peut acheter des jetons.",
+    "paid": "Paiement confirmé : {credits} ajoutés. Nouveau solde : {balance}.",
+    "exhaustedNotice": "Vos jetons REM Finance sont épuisés. Rechargez pour continuer à utiliser REM Finance.",
+    "historyTitle": "Derniers mouvements",
+    "historyEmpty": "Aucun mouvement pour l'instant.",
+    "kinds": {
+      "welcome": "Jetons de bienvenue",
+      "purchase": "Achat",
+      "consume": "Utilisation",
+      "refund": "Remboursement",
+      "expire": "Expiration",
+      "adjust": "Ajustement"
+    },
+    "loadError": "Impossible de charger vos jetons REM Finance.",
+    "exhaustedTitle": "Vos jetons REM Finance sont épuisés",
+    "exhaustedText": "Rechargez votre solde pour continuer à utiliser REM Finance.",
+    "recharge": "Recharger mes jetons",
+    "dismiss": "Fermer"
   }
 }
