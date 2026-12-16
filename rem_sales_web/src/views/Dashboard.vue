@@ -20,6 +20,20 @@
       </div>
     </div>
 
+    <!-- REM Finance : jetons épuisés (retour depuis REM Finance ou lien refusé) -->
+    <div v-if="creditsExhausted" class="credits-exhausted-banner" role="alert">
+      <div class="credits-exhausted-content">
+        <div>
+          <strong>{{ $t('credits.exhaustedTitle') }}</strong>
+          <span class="credits-exhausted-text">{{ $t('credits.exhaustedText') }}</span>
+        </div>
+        <div class="credits-exhausted-actions">
+          <router-link to="/billing?tab=finance" class="credits-recharge-btn">{{ $t('credits.recharge') }}</router-link>
+          <button type="button" class="credits-dismiss-btn" @click="creditsExhausted = false">{{ $t('credits.dismiss') }}</button>
+        </div>
+      </div>
+    </div>
+
     <header class="top-navbar">
       <!-- Branding : Logo et Titre -->
       <div class="brand-zone">
@@ -44,7 +58,10 @@
           <button @click="setLocale('fr')" :class="['lang-btn', { 'lang-btn-active': currentLocale === 'fr' }]">FR</button>
           <button @click="setLocale('en')" :class="['lang-btn', { 'lang-btn-active': currentLocale === 'en' }]">EN</button>
         </div>
-        <button @click="openFinance" :disabled="openingFinance" class="logout-btn">{{ openingFinance ? $t('finance.opening') : $t('finance.open') }}</button>
+        <div class="finance-zone">
+          <button @click="openFinance" :disabled="openingFinance" class="logout-btn">{{ openingFinance ? $t('finance.opening') : $t('finance.open') }}</button>
+          <router-link v-if="financeCredits" to="/billing?tab=finance" :class="['credit-pill', { empty: financeCredits.balance <= 0 }]">{{ $t('credits.count', financeCredits.balance) }}</router-link>
+        </div>
         <button @click="logout" class="logout-btn">{{ $t('common.logout') }}</button>
       </div>
     </header>
@@ -69,7 +86,9 @@
           <button @click="setLocale('fr')" :class="['mobile-lang-btn', { active: currentLocale === 'fr' }]">FR</button>
           <button @click="setLocale('en')" :class="['mobile-lang-btn', { active: currentLocale === 'en' }]">EN</button>
         </div>
-        <button @click="openFinance" :disabled="openingFinance" class="mobile-logout-btn">{{ openingFinance ? $t('finance.opening') : $t('finance.open') }}</button>
+        <button @click="openFinance" :disabled="openingFinance" class="mobile-logout-btn">
+          {{ openingFinance ? $t('finance.opening') : $t('finance.open') }}<span v-if="financeCredits"> · {{ $t('credits.count', financeCredits.balance) }}</span>
+        </button>
         <button @click="logoutAndCloseMenu" class="mobile-logout-btn">{{ $t('common.logout') }}</button>
       </aside>
     </Transition>
@@ -152,6 +171,12 @@ onMounted(async () => {
     router.replace({ query: {} })
   }
 
+  if (route.query.finance === 'credits_exhausted') {
+    creditsExhausted.value = true
+    router.replace({ query: {} })
+  }
+  if (token) loadFinanceCredits(apiUrl, token)
+
   if (companyId && token) {
     try {
       const response = await axios.get(`${apiUrl}/auth/companies/${companyId}`, {
@@ -206,7 +231,26 @@ const openFinance = async () => {
     window.location.assign(response.data.url)
   } catch (error) {
     openingFinance.value = false
+    // DRC companies pay REM Finance with credits: none left → top-up page.
+    if (error.response?.status === 402) {
+      router.push('/billing?tab=finance&finance=credits_exhausted')
+      return
+    }
     window.alert(t('finance.unavailable'))
+  }
+}
+
+// REM Finance credits: shown next to the button only for metered (DRC) companies.
+const financeCredits = ref(null)
+const creditsExhausted = ref(false)
+async function loadFinanceCredits(apiUrl, token) {
+  try {
+    const response = await axios.get(`${apiUrl}/billing/finance-credits`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    financeCredits.value = response.data?.metered ? { balance: response.data.balance } : null
+  } catch (error) {
+    financeCredits.value = null
   }
 }
 
@@ -435,4 +479,15 @@ const logoutAndCloseMenu = () => {
 }
 .renewal-banner { background: #fffa00; color: #000; }
 .renew-link { margin-left: 10px; color: #000; font-weight: bold; text-decoration: underline; }
+.finance-zone { display: flex; align-items: center; gap: 6px; }
+.credit-pill { background: #fffa00; color: #000; border-radius: 20px; padding: 5px 10px; font-size: 0.72rem; font-weight: bold; text-decoration: none; white-space: nowrap; }
+.credit-pill.empty { background: #dc2626; color: #fff; }
+.credits-exhausted-banner { background: linear-gradient(90deg, #111111, #7f1d1d); color: #fff; padding: 16px 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); animation: slideDown 0.4s ease-out; }
+.credits-exhausted-content { max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; line-height: 1.4; }
+.credits-exhausted-content strong { font-size: 1rem; margin-right: 8px; }
+.credits-exhausted-text { color: #f3d4d4; font-size: 0.9rem; }
+.credits-exhausted-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.credits-recharge-btn { background: #fffa00; color: #000; font-weight: bold; text-decoration: none; padding: 10px 18px; border-radius: 20px; font-size: 0.9rem; white-space: nowrap; }
+.credits-recharge-btn:hover { background: #fff; }
+.credits-dismiss-btn { background: transparent; color: #fff; border: 1px solid #555; padding: 9px 14px; border-radius: 20px; font-size: 0.8rem; cursor: pointer; }
 </style>
