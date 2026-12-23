@@ -25,9 +25,6 @@
 
         
         <form class="login-form" @submit.prevent="handleRegister">
-          <label>{{ $t('register.companyName') }}</label>
-          <input v-model="form.companyName" :placeholder="$t('register.companyPlaceholder')" required />
-
           <div class="name-row">
             <div class="input-half">
               <label>{{ $t('register.country') }}</label>
@@ -43,6 +40,17 @@
               </select>
             </div>
           </div>
+
+          <!-- Pays d'abord : les suggestions de noms viennent du registre officiel de ce pays. -->
+          <label for="register-company-name">{{ $t('register.companyName') }}</label>
+          <CompanyNameCombobox
+            v-model="form.companyName"
+            input-id="register-company-name"
+            :country="registryCountry(form.country)"
+            :placeholder="$t('register.companyPlaceholder')"
+            required
+            @select="onRegistrySelect"
+          />
 
           <div class="name-row">
             <div class="input-half">
@@ -115,7 +123,9 @@ import { reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
 import { useRouter } from 'vue-router'
-import { startOAuth } from '../utils/session'
+import { apiUrl, startOAuth } from '../utils/session'
+import CompanyNameCombobox from '../components/CompanyNameCombobox.vue'
+import { registryCountry } from '../utils/companySuggestions'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -131,14 +141,22 @@ const form = reactive({
   firstName: '',
   lastName: '',
   email: '',
-  password: ''
+  password: '',
+  // Filled only when a suggestion from the official registry is picked.
+  registryId: null,
+  registrySource: null
 })
+
+const onRegistrySelect = (ref) => {
+  form.registryId = ref?.registryId || null
+  form.registrySource = ref?.registrySource || null
+}
 
 const handleRegister = async () => {
   loading.value = true
   error.value = ''
   try {
-    await axios.post(`${import.meta.env.VITE_API_URL}/auth/register`, form)
+    await axios.post(`${apiUrl()}/auth/register`, form)
     alert(t('register.successAlert'))
     router.push('/login')
   } catch (err) {

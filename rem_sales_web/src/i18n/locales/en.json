@@ -488,5 +488,15 @@
       "expired": "The sign-in link has expired. Please start again.",
       "default": "Sign-in failed. Please start again."
     }
+  },
+  "companySuggest": {
+    "hint": "Suggestions from the official register appear as you type. Use up and down arrows to choose, Enter to confirm, Escape to close.",
+    "listLabel": "Suggested companies",
+    "count": "{n} suggestion(s) available",
+    "selected": "{name} selected",
+    "kboNumber": "CBE",
+    "nif": "NIF",
+    "sourceKbo": "Source: CBE Open Data (FPS Economy), data as of {date}",
+    "sourceDgi": "Source: DGI (DRC), official list of {date}"
   }
 }

@@ -488,5 +488,15 @@
       "expired": "Le lien de connexion a expiré. Recommencez.",
       "default": "La connexion n'a pas abouti. Recommencez."
     }
+  },
+  "companySuggest": {
+    "hint": "Des suggestions issues du registre officiel s'affichent pendant la saisie. Flèches haut et bas pour choisir, Entrée pour valider, Échap pour fermer.",
+    "listLabel": "Entreprises suggérées",
+    "count": "{n} suggestion(s) disponible(s)",
+    "selected": "{name} sélectionnée",
+    "kboNumber": "BCE",
+    "nif": "NIF",
+    "sourceKbo": "Source : BCE Open Data (SPF Économie), données du {date}",
+    "sourceDgi": "Source : DGI (RDC), liste officielle du {date}"
   }
 }

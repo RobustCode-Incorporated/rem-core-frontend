@@ -16,8 +16,15 @@
         </p>
 
         <form class="login-form" @submit.prevent="submit">
-          <label>{{ $t('register.companyName') }}</label>
-          <input v-model="form.companyName" :placeholder="$t('register.companyPlaceholder')" required />
+          <label for="onboarding-company-name">{{ $t('register.companyName') }}</label>
+          <CompanyNameCombobox
+            v-model="form.companyName"
+            input-id="onboarding-company-name"
+            :country="registryCountry(form.country)"
+            :placeholder="$t('register.companyPlaceholder')"
+            required
+            @select="onRegistrySelect"
+          />
 
           <div class="name-row">
             <div class="input-half">
@@ -63,6 +70,8 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
 import { apiUrl } from '../utils/session'
+import CompanyNameCombobox from '../components/CompanyNameCombobox.vue'
+import { registryCountry } from '../utils/companySuggestions'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -76,7 +85,15 @@ const form = reactive({
   country: 'République Démocratique du Congo',
   currency: 'USD',
   acceptedConfidentialityAgreement: false,
+  // Filled only when a suggestion from the official registry is picked.
+  registryId: null,
+  registrySource: null,
 })
+
+const onRegistrySelect = (ref) => {
+  form.registryId = ref?.registryId || null
+  form.registrySource = ref?.registrySource || null
+}
 
 const providerName = computed(() => (profile.value?.provider === 'microsoft' ? 'Microsoft' : 'Google'))
 
