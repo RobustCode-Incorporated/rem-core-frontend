@@ -4,6 +4,9 @@ import VueApexCharts from 'vue3-apexcharts'
 import App from './App.vue'
 import router from './router'
 import { i18n } from './i18n.js'
+import { redirectWhenSubscriptionEnds } from './utils/subscription.js'
+
+redirectWhenSubscriptionEnds(router)
 
 const app = createApp(App)
 

@@ -52,7 +52,18 @@
     "accessUntil": "Access paid until {date}",
     "trialUntil": "Free trial until {date}",
     "renewTitle": "Renew my subscription",
-    "twoFree": "2 months free"
+    "twoFree": "2 months free",
+    "alreadySubscribed": "Your company already has a running card subscription. It renews by itself: do not pay a second time. To change plan, contact us.",
+    "activationPending": "Your payment is already recorded and your access is about to open. Do not pay a second time.",
+    "adminOnly": "Your company's subscription is not active, or only the administrator can manage it. Please contact your company's administrator.",
+    "backToDashboard": "Back to the dashboard"
+  },
+  "activation": {
+    "waitingTitle": "Your subscription is being activated",
+    "waitingText": "Stripe is confirming your order. This takes a few seconds.",
+    "lateTitle": "Confirmation is taking longer than expected",
+    "lateText": "Your order is recorded with Stripe. Do not pay a second time: your access opens as soon as the confirmation arrives.",
+    "retry": "Check again"
   },
   "legal": {
     "title": "Data Privacy and Processing Commitment – SME Registrations",
