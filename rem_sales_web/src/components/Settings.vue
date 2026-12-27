@@ -3,6 +3,7 @@
     <h2 class="settings-title">{{ $t('settings.title') }}</h2>
     
     <div class="settings-grid">
+      <CompanyLegalSettings v-if="isAdmin" />
       
       <!-- CARTE : À PROPOS DE NOUS -->
       <div class="settings-card about-card">
@@ -68,8 +69,10 @@ import { ref, reactive } from 'vue'
 import axios from 'axios'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import CompanyLegalSettings from './CompanyLegalSettings.vue'
 
 const { t } = useI18n()
+const isAdmin = localStorage.getItem('userRole') === 'ADMIN'
 const loading = ref(false)
 const isSending = ref(false)
 const router = useRouter()

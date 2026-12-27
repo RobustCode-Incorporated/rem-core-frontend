@@ -81,7 +81,7 @@
           <p>{{ $t(activation === 'waiting' ? 'activation.waitingText' : 'activation.lateText') }}</p>
           <button v-if="activation === 'late'" type="button" class="activation-retry" @click="loadCompany">{{ $t('activation.retry') }}</button>
         </div>
-        <component :is="activeComponent" v-else-if="activeComponent" />
+        <component :is="activeComponent" v-else-if="activeComponent" @open-settings="currentTab = 'settings'" />
         <div v-else class="error-component">Erreur : Impossible de charger ce module.</div>
       </section>
     </main>
