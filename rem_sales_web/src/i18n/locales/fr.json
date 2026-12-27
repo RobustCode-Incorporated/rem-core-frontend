@@ -208,11 +208,47 @@
     "restockedProduct": "Produit Réapprovisionné",
     "loadingItems": "Chargement du détail des articles...",
     "noItems": "Aucun article trouvé pour ce document.",
-    "netAmount": "Montant Net HT :",
-    "vat": "TVA (0% / Régime Spécifique) :",
-    "grandTotal": "Total Net Global (USD) :",
+    "netAmount": "Total HT :",
+    "vat": "TVA :",
+    "grandTotal": "Total :",
     "thankYou": "Merci pour votre confiance !",
-    "generatedBy": "Robust Code Inc. — Document généré électroniquement par le REM Core System v1.0.0"
+    "generatedBy": "Document généré avec REM, Robust Enterprise Management.",
+    "grandTotalVat": "Total TTC :",
+    "quote": "DEVIS",
+    "saleDate": "Date de la vente :",
+    "reference": "Référence :",
+    "unitNet": "Prix unitaire HT",
+    "vatRate": "Taux TVA",
+    "lineNet": "Total HT",
+    "lineGross": "Total TTC",
+    "taxBase": "Base HT",
+    "vatAmount": "Montant TVA",
+    "customerTaxId": {
+      "CD": "NIF :",
+      "BE": "N° TVA :",
+      "ZZ": "N° fiscal :"
+    },
+    "statusPaid": "Payée",
+    "statusDue": "À payer",
+    "statusDraft": "Brouillon",
+    "statusCancelled": "Annulée",
+    "cancelledBanner": "DOCUMENT ANNULÉ",
+    "notAnInvoice": "Facture non émise : ce document est un reçu de vente, pas une facture.",
+    "incompleteTitle": "Complétez l'identité légale de votre entreprise",
+    "incompleteText": "La facture ne peut pas être émise tant que ces informations manquent :",
+    "incompleteStaff": "La facture ne peut pas encore être émise. Demandez à l'administrateur de compléter l'identité légale de l'entreprise dans les paramètres.",
+    "openSettings": "Ouvrir les paramètres",
+    "notIssuedTitle": "Aucune facture n'a encore été émise pour cette vente",
+    "notIssuedText": "L'émission lui donne le prochain numéro et fige l'émetteur, le client et la TVA. Le total payé ne change pas.",
+    "issue": "Émettre la facture",
+    "issueConfirm": "Émettre la facture de cette vente ? Son numéro sera définitif.",
+    "loadError": "Impossible de charger ce document.",
+    "fiscalReserved": "Cadre réservé aux données d'un dispositif électronique fiscal. Aucune donnée : ce document n'est pas une facture normalisée.",
+    "generating": "Génération...",
+    "shareText": "Bonjour, voici votre document {number} d'un montant de {amount}.",
+    "shareSubject": "{issuer} : document {number}",
+    "attachNote": "(Le PDF a été téléchargé, veuillez le joindre à ce message.)",
+    "pdfError": "Une erreur est survenue lors de la génération du PDF."
   },
   "map": {
     "title": "Suivi Géographique Avancé (Resellers)",
@@ -249,7 +285,12 @@
     "colStock": "Stock",
     "colPurchase": "Prix Achat",
     "colSale": "Prix Vente",
-    "colCurrency": "Monnaie"
+    "colCurrency": "Monnaie",
+    "vatRate": "Taux de TVA",
+    "vatDefault": "Taux de l'entreprise",
+    "vatError": "Le taux de TVA n'a pas été enregistré.",
+    "priceGross": "TVA comprise",
+    "priceNet": "hors TVA"
   },
   "inventory": {
     "title": "État Global des Stocks",
@@ -460,7 +501,10 @@
     "submitButton": "Valider et Encaisser la Vente",
     "qtyLimitAlert": "Quantité limitée au stock disponible ({max} unités).",
     "successMessage": "Vente enregistrée avec succès, les stocks du dépôt ont été déduits !",
-    "errorGeneric": "Erreur lors de la validation : "
+    "errorGeneric": "Erreur lors de la validation : ",
+    "taxIdLabel": "N° fiscal du client (professionnel)",
+    "taxIdPlaceholder": "NIF ou n° de TVA",
+    "totalCharged": "Total à encaisser : {amount}"
   },
   "productList": {
     "title": "Catalogue des Articles"
@@ -488,5 +532,69 @@
       "expired": "Le lien de connexion a expiré. Recommencez.",
       "default": "La connexion n'a pas abouti. Recommencez."
     }
+  },
+  "companyLegal": {
+    "title": "Identité légale et TVA",
+    "subtitle": "Ces informations figurent sur les factures remises à vos clients.",
+    "todo": "À compléter avant de pouvoir émettre des factures :",
+    "ready": "Votre entreprise peut émettre des factures.",
+    "choose": "Choisir...",
+    "countries": {
+      "CD": "République démocratique du Congo",
+      "BE": "Belgique",
+      "ZZ": "Autre pays"
+    },
+    "fields": {
+      "legal_country": "Pays de l'entreprise",
+      "legal_name": "Dénomination légale (avec forme juridique)",
+      "legal_address": "Adresse du siège",
+      "legal_postal_code": "Code postal",
+      "legal_city": "Ville",
+      "legal_phone": "Téléphone",
+      "legal_email": "E-mail",
+      "legal_rccm": "N° RCCM",
+      "legal_nif": "N° impôt (NIF)",
+      "legal_id_nat": "ID NAT",
+      "legal_bce": "N° d'entreprise (BCE)",
+      "legal_vat_number": "N° de TVA",
+      "legal_register_court": "RPM et tribunal (sociétés)",
+      "vat_liable": "Assujettissement à la TVA",
+      "vat_rate": "Taux de TVA par défaut (%)",
+      "vat_exemption_mention": "Mention légale d'absence de TVA"
+    },
+    "short": {
+      "rccm": "RCCM :",
+      "nif": "N° impôt (NIF) :",
+      "id_nat": "ID NAT :",
+      "bce": "N° d'entreprise :",
+      "vat_number": "TVA :",
+      "tax_id": "N° fiscal :"
+    },
+    "logo": "Logo",
+    "removeLogo": "Retirer le logo",
+    "liableYes": "L'entreprise est assujettie à la TVA",
+    "liableNo": "L'entreprise n'est pas assujettie, ou bénéficie d'une franchise",
+    "rateHint": {
+      "CD": "Taux normal : 16 %. Un autre taux peut être fixé produit par produit.",
+      "BE": "Taux normal : 21 %. Les taux de 12, 6 et 0 % se fixent produit par produit.",
+      "ZZ": "Taux normal de votre pays. Un autre taux peut être fixé produit par produit."
+    },
+    "pricesTitle": "Prix de vente du catalogue",
+    "pricesGross": "TVA comprise (TTC) : le client paie le prix affiché, la TVA en est extraite",
+    "pricesNet": "Hors TVA (HT) : la TVA s'ajoute au prix affiché",
+    "pricesNetWarning": "Attention : avec ce choix, le total payé par vos clients augmente du montant de la TVA dès la prochaine vente. Les ventes passées ne changent pas.",
+    "mentionHint": "Laissez vide pour utiliser la mention proposée. Vérifiez-la avec votre comptable.",
+    "mentionHintLiable": "Obligatoire seulement si vous vendez des produits à 0 % : la facture doit en donner la raison.",
+    "frozenNote": "Une modification ne s'applique qu'aux prochaines factures : celles déjà émises restent inchangées.",
+    "cdNote": "REM n'est pas homologué par la DGI : ses factures ne sont pas des factures normalisées.",
+    "errors": {
+      "required": "Champ obligatoire.",
+      "invalid": "Valeur invalide.",
+      "too_long": "Texte trop long.",
+      "too_large": "Image trop lourde (300 Ko au maximum)."
+    },
+    "loadError": "Impossible de charger ces paramètres.",
+    "saved": "Paramètres enregistrés.",
+    "fixErrors": "Certains champs sont à corriger."
   }
 }

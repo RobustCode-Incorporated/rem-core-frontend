@@ -55,7 +55,7 @@
         </thead>
         <tbody>
           <tr v-for="doc in salesHistory" :key="doc.id">
-            <td class="font-mono font-bold">{{ doc.number || 'N/A' }}</td>
+            <td class="font-mono font-bold">{{ doc.invoice_number || doc.number || 'N/A' }}</td>
             <td>
               <span :class="['type-badge', String(doc.type).toLowerCase()]">
                 {{ String(doc.type).toUpperCase().includes('RESTOCK') ? $t('salesHistory.typeRestock') : $t('salesHistory.typeSale') }}
@@ -66,7 +66,7 @@
               <span v-if="doc.depot_name" class="depot-tag">({{ doc.depot_name }})</span>
             </td>
             <td>{{ formatDate(doc.created_at) }}</td>
-            <td class="font-bold text-success">{{ Number(doc.total_amount || 0).toLocaleString() }} $</td>
+            <td class="font-bold text-success">{{ formatMoney(doc.total_amount, doc.currency, locale) }}</td>
             <td>
               <span :class="['badge', String(doc.status || '').toLowerCase()]">
                 {{ doc.status || $t('salesHistory.unknownStatus') }}
@@ -87,43 +87,7 @@
           <button @click="closeModal" class="btn-action-close">{{ $t('common.close') }}</button>
         </div>
 
-        <div class="invoice-paper">
-          <div class="invoice-header">
-            <div>
-              <h2>{{ String(selectedInvoice.type).toUpperCase().includes('RESTOCK') ? $t('salesHistory.purchaseOrderTitle') : $t('salesHistory.saleReceiptTitle') }}</h2>
-              <p><strong>{{ $t('invoice.number') }}</strong> {{ selectedInvoice.number }}</p>
-              <p><strong>{{ $t('invoice.date') }}</strong> {{ formatDate(selectedInvoice.created_at) }}</p>
-            </div>
-          </div>
-          <hr class="invoice-separator" />
-          <table class="invoice-items-table">
-            <thead>
-              <tr>
-                <th>{{ $t('salesHistory.description') }}</th>
-                <th class="text-right">{{ $t('invoice.qty') }}</th>
-                <th class="text-right">{{ $t('invoice.unitPrice') }}</th>
-                <th class="text-right">{{ $t('invoice.total') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="item in selectedInvoiceItems" :key="item.id">
-                <td>{{ item.product_name || $t('salesHistory.article') }}</td>
-                <td class="text-right">{{ item.quantity }}</td>
-                <td class="text-right">{{ Number(item.unit_price || 0).toLocaleString() }} $</td>
-                <td class="text-right font-bold">{{ Number(item.total_price || 0).toLocaleString() }} $</td>
-              </tr>
-              <tr v-if="itemsLoading">
-                <td colspan="4" class="text-center text-muted">{{ $t('salesHistory.itemsLoading') }}</td>
-              </tr>
-            </tbody>
-          </table>
-          <div class="invoice-total-block">
-            <div class="total-row grand-total">
-              <span>{{ $t('salesHistory.netTotal') }}</span>
-              <span>{{ Number(selectedInvoice.total_amount || 0).toLocaleString() }} $</span>
-            </div>
-          </div>
-        </div>
+        <InvoiceDocument :document-id="selectedInvoice.id" />
       </div>
     </div>
   </div>
@@ -133,18 +97,18 @@
 import { ref, onMounted } from 'vue';
 import axios from 'axios';
 import { useI18n } from 'vue-i18n';
+import InvoiceDocument from './InvoiceDocument.vue';
+import { formatMoney } from '../utils/money.js';
 
 const { locale } = useI18n();
 const salesHistory = ref([]);
 const searchQuery = ref('');
 const selectedStatus = ref('');
 const loading = ref(false);
-const itemsLoading = ref(false);
 let debounceTimeout = null;
 
 const isModalOpen = ref(false);
 const selectedInvoice = ref(null);
-const selectedInvoiceItems = ref([]);
 
 const extractArray = (payload) => {
   if (!payload) return [];
@@ -184,20 +148,6 @@ const fetchSales = async () => {
   }
 };
 
-const fetchInvoiceItems = async (documentId) => {
-  itemsLoading.value = true;
-  try {
-    const res = await axios.get(`${import.meta.env.VITE_API_URL}/sales/documents/${documentId}/items`, {
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-    });
-    selectedInvoiceItems.value = extractArray(res.data);
-  } catch (err) {
-    selectedInvoiceItems.value = [];
-  } finally {
-    itemsLoading.value = false;
-  }
-};
-
 const triggerSearch = () => {
   clearTimeout(debounceTimeout);
   debounceTimeout = setTimeout(() => { fetchSales(); }, 350);
@@ -205,10 +155,9 @@ const triggerSearch = () => {
 
 const resetAndFetch = () => { fetchSales(); };
 
-const openInvoice = async (sale) => {
+const openInvoice = (sale) => {
   selectedInvoice.value = sale;
   isModalOpen.value = true;
-  await fetchInvoiceItems(sale.id);
 };
 
 const closeModal = () => {
@@ -251,12 +200,6 @@ onMounted(fetchSales);
 .modal-actions-bar { background: #000; padding: 12px 24px; display: flex; gap: 12px; }
 .btn-action-print { background: #3b82f6; color: #fff; padding: 8px 16px; border-radius: 4px; border: none; cursor: pointer; }
 .btn-action-close { background: #333; color: #fff; padding: 8px 16px; border-radius: 4px; border: none; cursor: pointer; margin-left: auto; }
-.invoice-paper { padding: 40px; overflow-y: auto; flex: 1; }
-.invoice-items-table { width: 100%; border-collapse: collapse; margin-top: 24px; }
-.invoice-items-table th { background: #f8fafc; padding: 10px; border-bottom: 1px solid #e2e8f0; }
-.invoice-items-table td { padding: 12px 10px; border-bottom: 1px solid #f1f5f9; }
-.invoice-total-block { width: 45%; margin-left: auto; margin-top: 24px; }
-.grand-total { font-size: 1.05rem; font-weight: 800; border-top: 2px solid #000; padding-top: 10px; display: flex; justify-content: space-between; }
 .state-feedback { text-align: center; padding: 40px; color: #64748b; font-style: italic; }
 .spinner { width: 16px; height: 16px; border: 2px solid #e2e8f0; border-top-color: #000; border-radius: 50%; animation: spin 0.8s linear infinite; display: inline-block; margin-right: 8px; vertical-align: middle; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -273,12 +216,6 @@ onMounted(fetchSales);
   }
   .modal-content {
     width: 96%;
-  }
-  .invoice-paper {
-    padding: 16px;
-  }
-  .invoice-total-block {
-    width: 100%;
   }
 }
 </style>

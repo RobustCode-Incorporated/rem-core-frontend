@@ -76,7 +76,7 @@
 
     <main class="content-area">
       <section class="content-body">
-        <component :is="activeComponent" v-if="activeComponent" />
+        <component :is="activeComponent" v-if="activeComponent" @open-settings="currentTab = 'settings'" />
         <div v-else class="error-component">Erreur : Impossible de charger ce module.</div>
       </section>
     </main>

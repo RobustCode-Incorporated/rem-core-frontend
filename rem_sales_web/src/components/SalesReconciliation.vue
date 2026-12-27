@@ -55,7 +55,7 @@
         </thead>
         <tbody>
           <tr v-for="sale in salesList" :key="sale.id">
-            <td class="font-mono font-bold">{{ sale.number }}</td>
+            <td class="font-mono font-bold">{{ sale.invoice_number || sale.number }}</td>
             <td>
               <span :class="['type-badge', sale.type?.toLowerCase()]">
                 {{ sale.type === 'RESTOCK_REQUEST' ? '📦 ' + $t('sales.typeRestock') : '💼 ' + $t('sales.typeSale') }}
@@ -68,7 +68,7 @@
               </span>
             </td>
             <td>{{ formatDate(sale.created_at) }}</td>
-            <td class="text-left font-bold">{{ Number(sale.total_amount).toLocaleString() }} $</td>
+            <td class="text-left font-bold">{{ formatMoney(sale.total_amount, sale.currency, locale) }}</td>
             <td>
               <span :class="['badge', sale.status.toLowerCase()]">
                 {{ sale.status }}
@@ -92,16 +92,16 @@
       <div class="modal-content">
         
         <div class="modal-actions-bar no-print">
-          <button @click="printInvoice" class="btn-action-print">🖨️ Imprimer / PDF</button>
-          <button @click="sendViaWhatsapp" class="btn-action-whatsapp" :disabled="isGeneratingPdf">💬 {{ isGeneratingPdf ? 'Génération...' : 'WhatsApp' }}</button>
-          <button @click="sendViaEmail" class="btn-action-email" :disabled="isGeneratingPdf">✉️ {{ isGeneratingPdf ? 'Génération...' : 'Email' }}</button>
+          <button @click="printInvoice" class="btn-action-print">{{ $t('invoice.print') }}</button>
+          <button @click="sendViaWhatsapp" class="btn-action-whatsapp" :disabled="isGeneratingPdf">💬 {{ isGeneratingPdf ? $t('invoice.generating') : 'WhatsApp' }}</button>
+          <button @click="sendViaEmail" class="btn-action-email" :disabled="isGeneratingPdf">✉️ {{ isGeneratingPdf ? $t('invoice.generating') : 'Email' }}</button>
           
           <button 
             v-if="selectedInvoice.status === 'DRAFT' && userRole !== 'STAFF'" 
             @click="handleCollectPayment(selectedInvoice.id)" 
             class="btn-action-collect"
           >
-            💵 Encaisser la facture
+            {{ $t('invoice.collect') }}
           </button>
           
           <button 
@@ -109,84 +109,18 @@
             @click="handleCancelInvoice(selectedInvoice.id)" 
             class="btn-action-cancel-invoice"
           >
-            ❌ Annuler
+            {{ $t('invoice.cancel') }}
           </button>
 
-          <button @click="closeModal" class="btn-action-close">Fermer ✕</button>
+          <button @click="closeModal" class="btn-action-close">{{ $t('invoice.close') }}</button>
         </div>
 
-        <div class="invoice-paper" ref="invoicePaperRef">
-          <div class="invoice-header">
-            <div class="logo-container">
-              <img :src="logoRobustCode" alt="Robust Code Inc. Logo" class="invoice-logo-img" />
-              <p class="company-details">Solutions Technologiques Multi-tenant<br>Bruxelles, Belgique</p>
-            </div>
-            <div class="invoice-meta-block">
-              <h2>{{ selectedInvoice.type === 'RESTOCK_REQUEST' ? $t('invoice.purchaseOrder') : $t('invoice.invoice') }}</h2>
-              <p><strong>{{ $t('invoice.number') }}</strong> {{ selectedInvoice.number }}</p>
-              <p><strong>{{ $t('invoice.date') }}</strong> {{ formatDate(selectedInvoice.created_at) }}</p>
-              <p><strong>{{ $t('invoice.status') }}</strong> <span :class="['invoice-status-inline', selectedInvoice.status.toLowerCase()]">{{ selectedInvoice.status }}</span></p>
-            </div>
-          </div>
-
-          <hr class="invoice-separator" />
-
-          <div class="invoice-bill-to">
-            <h3>{{ selectedInvoice.type === 'RESTOCK_REQUEST' ? $t('invoice.requestingDepot') : $t('invoice.billedTo') }}</h3>
-            <p class="client-name">
-              {{ selectedInvoice.client_name || selectedInvoice.reseller_name }}
-              <span v-if="selectedInvoice.depot_name" class="depot-tag-modal">
-                ({{ selectedInvoice.depot_name }})
-              </span>
-            </p>
-            <p class="client-details">{{ $t('invoice.accountId') }} {{ selectedInvoice.reseller_id || selectedInvoice.client_id || 'N/A' }}</p>
-          </div>
-
-          <table class="invoice-items-table">
-            <thead>
-              <tr>
-                <th>{{ $t('invoice.productDesc') }}</th>
-                <th class="text-right">{{ $t('invoice.qty') }}</th>
-                <th class="text-right">{{ $t('invoice.unitPrice') }}</th>
-                <th class="text-right">{{ $t('invoice.total') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="item in selectedInvoiceItems" :key="item.id">
-                <td>{{ item.product_name || $t('invoice.restockedProduct') }}</td>
-                <td class="text-right">{{ item.quantity }}</td>
-                <td class="text-right">{{ Number(item.unit_price).toLocaleString() }} $</td>
-                <td class="text-right font-bold">{{ Number(item.total_price).toLocaleString() }} $</td>
-              </tr>
-              <tr v-if="itemsLoading">
-                <td colspan="4" class="text-center text-muted">🔄 {{ $t('invoice.loadingItems') }}</td>
-              </tr>
-              <tr v-else-if="selectedInvoiceItems.length === 0">
-                <td colspan="4" class="text-center text-muted">⚠️ {{ $t('invoice.noItems') }}</td>
-              </tr>
-            </tbody>
-          </table>
-
-          <div class="invoice-total-block">
-            <div class="total-row">
-              <span>{{ $t('invoice.netAmount') }}</span>
-              <span>{{ Number(selectedInvoice.total_amount).toLocaleString() }} $</span>
-            </div>
-            <div class="total-row">
-              <span>{{ $t('invoice.vat') }}</span>
-              <span>0 $</span>
-            </div>
-            <div class="total-row grand-total">
-              <span>{{ $t('invoice.grandTotal') }}</span>
-              <span>{{ Number(selectedInvoice.total_amount).toLocaleString() }} $</span>
-            </div>
-          </div>
-
-          <div class="invoice-footer">
-            <p>{{ $t('invoice.thankYou') }}</p>
-            <p class="footer-legal">{{ $t('invoice.generatedBy') }}</p>
-          </div>
-        </div>
+        <InvoiceDocument
+          ref="invoiceRef"
+          :document-id="selectedInvoice.id"
+          @open-settings="$emit('open-settings')"
+          @issued="fetchPaginatingSales"
+        />
 
       </div>
     </div>
@@ -201,7 +135,12 @@ import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
 import { useSalesStore } from '../stores/sales'
 
-import logoRobustCode from '../assets/RobustCodelogowhite.png'
+import InvoiceDocument from './InvoiceDocument.vue'
+import { formatMoney } from '../utils/money.js'
+import { useI18n } from 'vue-i18n'
+
+defineEmits(['open-settings'])
+const { t, locale } = useI18n()
 
 // ⚡ Définition des propriétés d'injection pour le filtrage par contexte d'onglet
 const props = defineProps({
@@ -222,13 +161,11 @@ const currentPage = ref(1)
 const searchQuery = ref('')
 const selectedStatus = ref('')
 const loading = ref(false)
-const itemsLoading = ref(false)
 let debounceTimeout = null
 
 const isModalOpen = ref(false)
 const selectedInvoice = ref(null)
-const selectedInvoiceItems = ref([])
-const invoicePaperRef = ref(null)
+const invoiceRef = ref(null)
 const isGeneratingPdf = ref(false)
 
 // 🔄 Forcer la réinitialisation de la pagination et le rechargement si l'onglet change
@@ -278,6 +215,7 @@ const handleCollectPayment = async (id) => {
   try {
     await salesStore.collectPayment(id)
     selectedInvoice.value.status = 'PAID' // Mutation réactive locale instantanée
+    await invoiceRef.value?.reload()
     await fetchPaginatingSales() // Synchronisation asynchrone du tableau global
     alert("Succès : Le paiement a été enregistré et les stocks ont été mis à jour.")
   } catch (error) {
@@ -291,27 +229,12 @@ const handleCancelInvoice = async (id) => {
     try {
       await salesStore.cancelInvoice(id)
       selectedInvoice.value.status = 'CANCELLED' // Mutation réactive locale instantanée
+      await invoiceRef.value?.reload()
       await fetchPaginatingSales() // Synchronisation asynchrone du tableau global
       alert("Le document a été annulé avec succès.")
     } catch (error) {
       alert("Une erreur est survenue lors de l'annulation du document.")
     }
-  }
-}
-
-const fetchInvoiceItems = async (documentId) => {
-  itemsLoading.value = true
-  try {
-    const token = localStorage.getItem('token')
-    const response = await axios.get(`${import.meta.env.VITE_API_URL}/sales/documents/${documentId}/items`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-    selectedInvoiceItems.value = response.data.data || response.data
-  } catch (error) {
-    console.error("❌ Impossible de charger les articles du document:", error)
-    selectedInvoiceItems.value = []
-  } finally {
-    itemsLoading.value = false
   }
 }
 
@@ -346,17 +269,14 @@ const formatDate = (dateString) => {
   })
 }
 
-const openInvoice = async (sale) => {
+const openInvoice = (sale) => {
   selectedInvoice.value = sale
   isModalOpen.value = true
-  selectedInvoiceItems.value = []
-  await fetchInvoiceItems(sale.id)
 }
 
 const closeModal = () => {
   isModalOpen.value = false
   selectedInvoice.value = null
-  selectedInvoiceItems.value = []
 }
 
 const printInvoice = () => {
@@ -365,7 +285,7 @@ const printInvoice = () => {
 
 // 📄 Génère un PDF de la facture affichée à partir du rendu HTML de la modale
 const generateInvoicePdf = async () => {
-  const element = invoicePaperRef.value
+  const element = invoiceRef.value.paper
   const canvas = await html2canvas(element, { scale: 2, useCORS: true, backgroundColor: '#ffffff' })
   const imgData = canvas.toDataURL('image/png')
 
@@ -390,58 +310,38 @@ const generateInvoicePdf = async () => {
   return pdf
 }
 
-// 💬 Partage la facture au format PDF via WhatsApp (partage natif fichier, ou repli téléchargement)
-const sendViaWhatsapp = async () => {
-  if (!selectedInvoice.value || isGeneratingPdf.value) return
+// Partage la facture au format PDF : partage natif du fichier, ou repli téléchargement puis lien.
+const sharePdf = async (openLink) => {
+  if (!invoiceRef.value?.paper || isGeneratingPdf.value) return
   isGeneratingPdf.value = true
   try {
+    const { invoice, money } = invoiceRef.value
+    const number = invoice.invoice_number || invoice.reference
     const pdf = await generateInvoicePdf()
-    const fileName = `Facture_${selectedInvoice.value.number}.pdf`
-    const text = `Bonjour, voici votre document ${selectedInvoice.value.number} d'un montant de ${Number(selectedInvoice.value.total_amount).toLocaleString()} $.`
+    const fileName = `${number}.pdf`
+    const text = t('invoice.shareText', { number, amount: money(invoice.totals.gross) })
+    const subject = t('invoice.shareSubject', { issuer: invoice.issuer.name, number })
     const file = new File([pdf.output('blob')], fileName, { type: 'application/pdf' })
 
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], text, title: fileName })
+      await navigator.share({ files: [file], text, title: subject })
     } else {
       pdf.save(fileName)
-      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text + '\n\n(Le PDF de la facture a été téléchargé, veuillez le joindre à ce message.)')}`, '_blank')
+      openLink(`${text}\n\n${t('invoice.attachNote')}`, subject)
     }
   } catch (error) {
-    console.error("❌ Échec de l'envoi de la facture PDF via WhatsApp:", error)
-    if (error?.name !== 'AbortError') {
-      alert("Une erreur est survenue lors de la génération du PDF de la facture.")
-    }
+    console.error("Échec de l'envoi de la facture PDF:", error)
+    if (error?.name !== 'AbortError') alert(t('invoice.pdfError'))
   } finally {
     isGeneratingPdf.value = false
   }
 }
 
-// ✉️ Partage la facture au format PDF par email (partage natif fichier, ou repli téléchargement)
-const sendViaEmail = async () => {
-  if (!selectedInvoice.value || isGeneratingPdf.value) return
-  isGeneratingPdf.value = true
-  try {
-    const pdf = await generateInvoicePdf()
-    const fileName = `Facture_${selectedInvoice.value.number}.pdf`
-    const subject = `Document Robust Code Inc. - N° ${selectedInvoice.value.number}`
-    const body = `Bonjour,\n\nVeuillez trouver ci-joint le document ${selectedInvoice.value.number}.\nMontant total : ${Number(selectedInvoice.value.total_amount).toLocaleString()} $\nStatut : ${selectedInvoice.value.status}\n\nCordialement,`
-    const file = new File([pdf.output('blob')], fileName, { type: 'application/pdf' })
-
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], text: body, title: subject })
-    } else {
-      pdf.save(fileName)
-      window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body + '\n\n(Le PDF de la facture a été téléchargé, veuillez le joindre à cet email.)')}`
-    }
-  } catch (error) {
-    console.error("❌ Échec de l'envoi de la facture PDF par email:", error)
-    if (error?.name !== 'AbortError') {
-      alert("Une erreur est survenue lors de la génération du PDF de la facture.")
-    }
-  } finally {
-    isGeneratingPdf.value = false
-  }
-}
+const sendViaWhatsapp = () => sharePdf((text) =>
+  window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank'))
+const sendViaEmail = () => sharePdf((text, subject) => {
+  window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`
+})
 
 onMounted(() => {
   fetchPaginatingSales()
@@ -450,7 +350,6 @@ onMounted(() => {
 
 <style scoped>
 .depot-tag { font-weight: normal; font-size: 0.8rem; color: #64748b; font-style: italic; margin-left: 6px; }
-.depot-tag-modal { font-weight: normal; font-size: 0.95rem; color: #64748b; font-style: italic; margin-left: 6px; }
 
 .sales-module-container { background: #fff; padding: 24px; border-radius: 8px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
 .filter-zone { border: 1px solid #cbd5e1; border-radius: 6px; padding: 16px; margin-bottom: 20px; }
@@ -478,10 +377,6 @@ onMounted(() => {
 .badge.draft { background: #fef3c7; color: #92400e; }
 .badge.cancelled { background: #fee2e2; color: #991b1b; }
 
-.invoice-status-inline { font-weight: bold; text-transform: uppercase; }
-.invoice-status-inline.paid { color: #10b981; }
-.invoice-status-inline.draft { color: #f59e0b; }
-.invoice-status-inline.cancelled { color: #ef4444; }
 
 .type-badge { padding: 2px 6px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; background: #e2e8f0; color: #334155; }
 .type-badge.restock_request { background: #dbeafe; color: #1e40af; }
@@ -496,7 +391,7 @@ onMounted(() => {
 
 .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); display: flex; justify-content: center; align-items: center; z-index: 9999; }
 .modal-content { background: #f8fafc; width: 90%; max-width: 850px; max-height: 90vh; border-radius: 12px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); display: flex; flex-direction: column; overflow: hidden; }
-.modal-actions-bar { background: #1e293b; padding: 12px 24px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.modal-actions-bar { background: #000; padding: 12px 24px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .modal-actions-bar button, .modal-actions-bar a { padding: 8px 16px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; text-decoration: none; cursor: pointer; border: none; transition: background 0.2s ease; }
 .modal-actions-bar button:disabled { opacity: 0.6; cursor: not-allowed; }
 
@@ -515,28 +410,6 @@ onMounted(() => {
 .btn-action-close { background: #ef4444; color: white; margin-left: auto; }
 .btn-action-close:hover { background: #dc2626; }
 
-.invoice-paper { background: #ffffff; padding: 40px; overflow-y: auto; flex: 1; color: #1e293b; font-family: 'Segoe UI', system-ui, sans-serif; }
-.invoice-header { display: flex; justify-content: space-between; align-items: flex-start; }
-.logo-container { display: flex; flex-direction: column; gap: 8px; }
-.invoice-logo-img { max-width: 180px; height: auto; object-fit: contain; filter: brightness(0) contrast(100%); }
-.company-details { font-size: 0.85rem; color: #64748b; line-height: 1.4; margin: 0; }
-.invoice-meta-block { text-align: right; }
-.invoice-meta-block h2 { font-size: 1.6rem; font-weight: 700; color: #0f172a; margin: 0 0 8px 0; }
-.invoice-meta-block p { margin: 4px 0; font-size: 0.9rem; color: #475569; }
-.invoice-separator { border: 0; border-top: 2px solid #f1f5f9; margin: 24px 0; }
-.invoice-bill-to h3 { font-size: 0.85rem; text-transform: uppercase; color: #64748b; margin-bottom: 8px; letter-spacing: 0.5px; }
-.client-name { font-size: 1.1rem; font-weight: 700; margin: 0 0 4px 0; color: #0f172a; }
-.client-details { font-size: 0.85rem; color: #64748b; margin: 0; }
-.invoice-items-table { width: 100%; border-collapse: collapse; margin-top: 32px; }
-.invoice-items-table th { background: #f8fafc; padding: 10px 12px; font-size: 0.8rem; text-transform: uppercase; color: #64748b; border-bottom: 1px solid #cbd5e1; }
-.invoice-items-table td { padding: 16px 12px; font-size: 0.95rem; border-bottom: 1px solid #f1f5f9; }
-.invoice-total-block { width: 40%; margin-left: auto; margin-top: 24px; display: flex; flex-direction: column; gap: 8px; }
-.total-row { display: flex; justify-content: space-between; font-size: 0.9rem; color: #475569; }
-.grand-total { font-size: 1.1rem; font-weight: 800; color: #0f172a; border-top: 2px solid #0f172a; padding-top: 8px; margin-top: 4px; }
-.invoice-footer { margin-top: 60px; text-align: center; color: #94a3b8; }
-.invoice-footer p { margin: 4px 0; font-size: 0.9rem; }
-.footer-legal { font-size: 0.75rem !important; margin-top: 12px !important; }
-
 @media (max-width: 900px) {
   .sales-module-container {
     padding: 14px;
@@ -550,26 +423,6 @@ onMounted(() => {
   .modal-content {
     width: 96%;
   }
-  .invoice-paper {
-    padding: 16px;
-  }
-  .invoice-header {
-    flex-direction: column;
-    gap: 12px;
-  }
-  .invoice-meta-block {
-    text-align: left;
-  }
-  .invoice-total-block {
-    width: 100%;
-  }
 }
 
-@media print {
-  .no-print, .no-print * { display: none !important; }
-  .modal-overlay { position: absolute !important; background: none !important; padding: 0 !important; margin: 0 !important; width: 100% !important; }
-  .modal-content { box-shadow: none !important; width: 100% !important; max-width: 100% !important; background: transparent !important; }
-  .invoice-paper { padding: 0 !important; margin: 0 !important; width: 100% !important; }
-  .invoice-logo-img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-}
 </style>
