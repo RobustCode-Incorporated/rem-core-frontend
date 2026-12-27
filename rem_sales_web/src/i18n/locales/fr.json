@@ -52,7 +52,18 @@
     "accessUntil": "Accès payé jusqu'au {date}",
     "trialUntil": "Essai gratuit jusqu'au {date}",
     "renewTitle": "Renouveler mon abonnement",
-    "twoFree": "2 mois offerts"
+    "twoFree": "2 mois offerts",
+    "alreadySubscribed": "Votre entreprise a déjà un abonnement par carte en cours. Il se renouvelle tout seul : ne payez pas une deuxième fois. Pour changer de plan, contactez-nous.",
+    "activationPending": "Votre paiement est déjà enregistré et votre accès va s'ouvrir. Ne payez pas une deuxième fois.",
+    "adminOnly": "L'abonnement de votre entreprise n'est pas actif, ou seul l'administrateur peut le gérer. Contactez l'administrateur de votre entreprise.",
+    "backToDashboard": "Retour au tableau de bord"
+  },
+  "activation": {
+    "waitingTitle": "Votre abonnement s'active",
+    "waitingText": "Stripe nous confirme votre commande. Cela prend quelques secondes.",
+    "lateTitle": "La confirmation prend plus de temps que prévu",
+    "lateText": "Votre commande est enregistrée chez Stripe. Ne payez pas une deuxième fois : votre accès s'ouvrira dès la confirmation reçue.",
+    "retry": "Vérifier à nouveau"
   },
   "legal": {
     "title": "Engagement de confidentialité et de traitement des données – Inscriptions PME",

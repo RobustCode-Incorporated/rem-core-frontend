@@ -10,6 +10,12 @@
       <span class="error-icon">⚠️</span> {{ errorMessage }}
     </div>
 
+    <div v-if="!isAdmin || stripeActive" class="access-notice" role="status">
+      <p>{{ $t(isAdmin ? 'billing.alreadySubscribed' : 'billing.adminOnly') }}</p>
+      <router-link v-if="stripeActive" :to="homePath" class="notice-link">{{ $t('billing.backToDashboard') }}</router-link>
+    </div>
+
+    <template v-else>
     <div class="provider-switch" role="tablist">
       <button type="button" :class="['provider-btn', { active: provider === 'flexpaie' }]" @click="provider = 'flexpaie'">
         {{ $t('billing.methodFlexpaie') }}
@@ -210,6 +216,7 @@
         </div>
       </template>
     </section>
+    </template>
   </div>
 </template>
 
@@ -218,6 +225,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
+import { hasAccess, storeAccess } from '../utils/subscription.js'
 
 const { t, locale } = useI18n()
 
@@ -227,6 +235,16 @@ const PLAN_IDS = {
   STANDARD: 'price_1UEEWCJIC2dbGq3puVWcPNbT',
   PRO: 'price_1UEEUbJIC2dbGq3p5cpzerQR'
 }
+
+const CHECKOUT_ERRORS = {
+  ALREADY_SUBSCRIBED: 'billing.alreadySubscribed',
+  ACTIVATION_PENDING: 'billing.activationPending',
+  ADMIN_ONLY: 'billing.adminOnly'
+}
+
+// Only the administrator pays (checked by the server too).
+const isAdmin = localStorage.getItem('userRole') === 'ADMIN'
+const homePath = localStorage.getItem('userRole') === 'STAFF' ? '/reseller-dashboard' : '/dashboard'
 
 const activeLoadingId = ref(null)
 const errorMessage = ref('')
@@ -258,7 +276,8 @@ const handleSubscription = async (priceId) => {
       throw new Error("L'API de paiement n'a renvoyé aucune URL valide.")
     }
   } catch (err) {
-    errorMessage.value = err.response?.data?.error || t('billing.stripeError')
+    const known = CHECKOUT_ERRORS[err.response?.data?.code]
+    errorMessage.value = known ? t(known) : err.response?.data?.error || t('billing.stripeError')
     activeLoadingId.value = null
   }
 }
@@ -279,6 +298,8 @@ const phone = ref('')
 const flexBusy = ref(false)
 const flexStatus = ref(null)
 
+// A running card subscription renews by itself: nothing to buy here.
+const stripeActive = computed(() => overview.value?.company?.billing_provider === 'stripe' && hasAccess(overview.value.company))
 const flexEnabled = computed(() => Boolean(overview.value?.flexpaie?.enabled))
 const currencies = computed(() => Object.keys(overview.value?.flexpaie?.prices || {}))
 const priceTable = computed(() => overview.value?.flexpaie?.prices?.[flexCurrency.value] || {})
@@ -325,18 +346,13 @@ async function loadOverview() {
     const res = await axios.get(`${apiBase}/billing/overview`, authHeaders())
     overview.value = res.data
     const c = res.data.company || {}
+    if (hasAccess(c)) storeAccess(c)
     if (c.billing_provider === 'flexpaie' || DRC.test(c.country || '')) provider.value = 'flexpaie'
     if (c.currency === 'CDF' && currencies.value.includes('CDF')) flexCurrency.value = 'CDF'
     if (!currencies.value.includes(flexCurrency.value) && currencies.value.length) flexCurrency.value = currencies.value[0]
   } catch (err) {
     console.error('Aperçu abonnement indisponible', err)
   }
-}
-
-function unlockDashboard(company) {
-  localStorage.setItem('is_premium', company?.is_premium ? 'true' : 'false')
-  if (company?.plan_type) localStorage.setItem('plan_type', company.plan_type)
-  if (company?.chosen_plan) localStorage.setItem('chosen_plan', company.chosen_plan)
 }
 
 let pollTimer = null
@@ -346,7 +362,7 @@ async function pollPayment(reference, attempt = 0) {
     const res = await axios.get(`${apiBase}/billing/flexpaie/payments/${reference}`, authHeaders())
     const { status, company } = res.data
     if (status === 'paid') {
-      unlockDashboard(company)
+      storeAccess(company)
       flexStatus.value = { kind: 'success', text: t('billing.paid', { date: formatDate(company.paid_until) }) }
       flexBusy.value = false
       setTimeout(() => router.push('/dashboard'), 2500)
@@ -395,7 +411,7 @@ async function startTrial() {
   errorMessage.value = ''
   try {
     const res = await axios.post(`${apiBase}/billing/flexpaie/trial`, { plan: selectedPlan.value }, authHeaders())
-    unlockDashboard(res.data.company)
+    storeAccess(res.data.company)
     router.push('/dashboard')
   } catch (err) {
     errorMessage.value = err.response?.data?.error || t('billing.flexError')
@@ -733,4 +749,6 @@ onBeforeUnmount(() => clearTimeout(pollTimer))
     font-size: 2.8rem;
   }
 }
+.access-notice { max-width: 620px; margin: 30px auto; padding: 24px; text-align: center; line-height: 1.5; background: #fff; color: #111; border: 1px solid #ddd; border-radius: 12px; }
+.notice-link { display: inline-block; margin-top: 14px; color: #000; text-decoration: underline; }
 </style>
