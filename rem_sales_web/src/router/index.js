@@ -36,7 +36,7 @@ router.beforeEach((to, from, next) => {
   }
 
   if (to.meta.requiresPremium) {
-    if (planType === 'unlimited' || isPremium || to.query.status === 'success') {
+    if (planType === 'unlimited' || isPremium || to.query.status === 'success' /* back from Stripe: Dashboard waits for the server */) {
       return next();
     } else {
       return next('/billing');
