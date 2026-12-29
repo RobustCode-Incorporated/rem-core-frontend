@@ -1,6 +1,9 @@
 <template>
   <div class="sales-module-container">
-    
+    <SalesViewSwitch v-model="view" />
+    <CreditNoteRegister v-if="view === 'credits'" ref="registerRef" @open="openCreditNote" />
+
+    <template v-else>
     <fieldset class="filter-zone no-print">
       <legend>{{ $t('sales.legend') }}</legend>
       <div class="filter-grid">
@@ -68,11 +71,12 @@
               </span>
             </td>
             <td>{{ formatDate(sale.created_at) }}</td>
-            <td class="text-left font-bold">{{ formatMoney(sale.total_amount, sale.currency, locale) }}</td>
+            <td class="text-left font-bold">{{ formatMoney(sale.original_amount ?? sale.total_amount, sale.currency, locale) }}</td>
             <td>
               <span :class="['badge', sale.status.toLowerCase()]">
                 {{ sale.status }}
               </span>
+              <span v-if="creditBadge(sale)" class="badge credited">{{ $t(creditBadge(sale)) }}</span>
             </td>
             <td>
               <button @click="openInvoice(sale)" class="action-btn btn-view" :title="$t('common.consult')">{{ $t('common.consult') }}</button>
@@ -87,40 +91,59 @@
       <span class="page-indicator">{{ $t('common.page') }} <strong>{{ currentPage }}</strong> {{ $t('common.of') }} <strong>{{ metaData.totalPages }}</strong></span>
       <button @click="changePage(currentPage + 1)" :disabled="currentPage === metaData.totalPages" class="pag-btn">{{ $t('common.next') }}</button>
     </div>
+    </template>
 
     <div v-if="isModalOpen" class="modal-overlay" @click.self="closeModal">
       <div class="modal-content">
         
+        <CreditNoteForm
+          v-if="isCrediting"
+          :document-id="shown.id"
+          :invoice-number="loaded.invoice_number"
+          :currency="loaded.currency"
+          :credit="loaded.credit"
+          @cancel="isCrediting = false"
+          @created="onCredited"
+        />
+
+        <template v-else>
         <div class="modal-actions-bar no-print">
           <button @click="printInvoice" class="btn-action-print">{{ $t('invoice.print') }}</button>
           <button @click="sendViaWhatsapp" class="btn-action-whatsapp" :disabled="isGeneratingPdf">💬 {{ isGeneratingPdf ? $t('invoice.generating') : 'WhatsApp' }}</button>
           <button @click="sendViaEmail" class="btn-action-email" :disabled="isGeneratingPdf">✉️ {{ isGeneratingPdf ? $t('invoice.generating') : 'Email' }}</button>
           
           <button 
-            v-if="selectedInvoice.status === 'DRAFT' && userRole !== 'STAFF'" 
-            @click="handleCollectPayment(selectedInvoice.id)" 
+            v-if="loaded?.status === 'DRAFT' && !isSettled && userRole !== 'STAFF'" 
+            @click="handleCollectPayment(shown.id)" 
             class="btn-action-collect"
           >
             {{ $t('invoice.collect') }}
           </button>
           
           <button 
-            v-if="(selectedInvoice.status === 'DRAFT' || selectedInvoice.status === 'PAID') && userRole !== 'STAFF'" 
-            @click="handleCancelInvoice(selectedInvoice.id)" 
+            v-if="['DRAFT', 'PAID'].includes(loaded?.status) && !loaded.issued && userRole !== 'STAFF'" 
+            @click="handleCancelInvoice(shown.id)" 
             class="btn-action-cancel-invoice"
           >
             {{ $t('invoice.cancel') }}
           </button>
+
+          <!-- An issued invoice is never cancelled: a credit note corrects it -->
+          <button v-if="loaded?.credit?.can_credit" @click="startCredit" class="btn-action-cancel-invoice">{{ $t('creditNote.create') }}</button>
+          <button v-if="loaded?.credit_note" @click="shown = { id: loaded.credit_note.document_id, kind: 'invoice' }" class="btn-action-email">{{ $t('creditNote.openInvoice') }}</button>
 
           <button @click="closeModal" class="btn-action-close">{{ $t('invoice.close') }}</button>
         </div>
 
         <InvoiceDocument
           ref="invoiceRef"
-          :document-id="selectedInvoice.id"
+          :document-id="shown.id"
+          :kind="shown.kind"
           @open-settings="$emit('open-settings')"
+          @open-credit-note="openCreditNote"
           @issued="fetchPaginatingSales"
         />
+        </template>
 
       </div>
     </div>
@@ -136,6 +159,10 @@ import html2canvas from 'html2canvas'
 import { useSalesStore } from '../stores/sales'
 
 import InvoiceDocument from './InvoiceDocument.vue'
+import CreditNoteForm from './CreditNoteForm.vue'
+import CreditNoteRegister from './CreditNoteRegister.vue'
+import SalesViewSwitch from './SalesViewSwitch.vue'
+import { creditBadge } from '../utils/creditNotes.js'
 import { formatMoney } from '../utils/money.js'
 import { useI18n } from 'vue-i18n'
 
@@ -164,8 +191,16 @@ const loading = ref(false)
 let debounceTimeout = null
 
 const isModalOpen = ref(false)
-const selectedInvoice = ref(null)
+const view = ref('sales') // or 'credits', the register
+const shown = ref(null) // { id, kind: 'invoice' | 'credit-note' }
 const invoiceRef = ref(null)
+const registerRef = ref(null)
+const isCrediting = ref(false)
+// What the server says about the document on screen, not the row of the table: it may be older.
+const current = computed(() => invoiceRef.value?.invoice || null)
+const loaded = ref(null) // kept while the form replaces the document
+watch(current, (invoice) => { if (invoice || !isCrediting.value) loaded.value = invoice })
+const isSettled = computed(() => Boolean(loaded.value?.credit) && !loaded.value.credit.lines.some((l) => l.quantity > 0))
 const isGeneratingPdf = ref(false)
 
 // 🔄 Forcer la réinitialisation de la pagination et le rechargement si l'onglet change
@@ -214,7 +249,6 @@ const fetchPaginatingSales = async () => {
 const handleCollectPayment = async (id) => {
   try {
     await salesStore.collectPayment(id)
-    selectedInvoice.value.status = 'PAID' // Mutation réactive locale instantanée
     await invoiceRef.value?.reload()
     await fetchPaginatingSales() // Synchronisation asynchrone du tableau global
     alert("Succès : Le paiement a été enregistré et les stocks ont été mis à jour.")
@@ -228,7 +262,6 @@ const handleCancelInvoice = async (id) => {
   if (confirm("Attention : Êtes-vous sûr de vouloir annuler ce document commercial ? Les stocks correspondants seront recalculés.")) {
     try {
       await salesStore.cancelInvoice(id)
-      selectedInvoice.value.status = 'CANCELLED' // Mutation réactive locale instantanée
       await invoiceRef.value?.reload()
       await fetchPaginatingSales() // Synchronisation asynchrone du tableau global
       alert("Le document a été annulé avec succès.")
@@ -270,13 +303,30 @@ const formatDate = (dateString) => {
 }
 
 const openInvoice = (sale) => {
-  selectedInvoice.value = sale
+  shown.value = { id: sale.id, kind: 'invoice' }
   isModalOpen.value = true
+}
+
+const openCreditNote = (id) => {
+  shown.value = { id, kind: 'credit-note' }
+  isModalOpen.value = true
+}
+
+const startCredit = () => { isCrediting.value = true }
+
+// The new credit note is shown at once, ready to be printed.
+const onCredited = async ({ id }) => {
+  isCrediting.value = false
+  loaded.value = null
+  openCreditNote(id)
+  await Promise.all([fetchPaginatingSales(), registerRef.value?.reload()])
 }
 
 const closeModal = () => {
   isModalOpen.value = false
-  selectedInvoice.value = null
+  isCrediting.value = false
+  loaded.value = null
+  shown.value = null
 }
 
 const printInvoice = () => {
@@ -376,6 +426,7 @@ onMounted(() => {
 .badge.paid { background: #d1fae5; color: #065f46; }
 .badge.draft { background: #fef3c7; color: #92400e; }
 .badge.cancelled { background: #fee2e2; color: #991b1b; }
+.badge.credited { background: #000; color: #fff; margin-left: 6px; white-space: nowrap; }
 
 
 .type-badge { padding: 2px 6px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; background: #e2e8f0; color: #334155; }

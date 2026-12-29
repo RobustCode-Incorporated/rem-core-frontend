@@ -5,6 +5,10 @@
       <p class="subtitle">{{ $t('salesHistory.subtitle') }}</p>
     </div>
     
+    <SalesViewSwitch v-model="view" />
+    <CreditNoteRegister v-if="view === 'credits'" @open="openCreditNote" />
+
+    <template v-else>
     <fieldset class="filter-zone no-print">
       <legend>{{ $t('salesHistory.filterLegend') }}</legend>
       <div class="filter-grid">
@@ -66,11 +70,12 @@
               <span v-if="doc.depot_name" class="depot-tag">({{ doc.depot_name }})</span>
             </td>
             <td>{{ formatDate(doc.created_at) }}</td>
-            <td class="font-bold text-success">{{ formatMoney(doc.total_amount, doc.currency, locale) }}</td>
+            <td class="font-bold text-success">{{ formatMoney(doc.original_amount ?? doc.total_amount, doc.currency, locale) }}</td>
             <td>
               <span :class="['badge', String(doc.status || '').toLowerCase()]">
                 {{ doc.status || $t('salesHistory.unknownStatus') }}
               </span>
+              <span v-if="creditBadge(doc)" class="badge credited">{{ $t(creditBadge(doc)) }}</span>
             </td>
             <td>
               <button @click="openInvoice(doc)" class="action-btn btn-view" :title="$t('common.consult')">{{ $t('common.consult') }}</button>
@@ -79,6 +84,7 @@
         </tbody>
       </table>
     </div>
+    </template>
 
     <div v-if="isModalOpen" class="modal-overlay" @click.self="closeModal">
       <div class="modal-content">
@@ -87,7 +93,7 @@
           <button @click="closeModal" class="btn-action-close">{{ $t('common.close') }}</button>
         </div>
 
-        <InvoiceDocument :document-id="selectedInvoice.id" />
+        <InvoiceDocument :document-id="shown.id" :kind="shown.kind" @open-credit-note="openCreditNote" />
       </div>
     </div>
   </div>
@@ -98,6 +104,9 @@ import { ref, onMounted } from 'vue';
 import axios from 'axios';
 import { useI18n } from 'vue-i18n';
 import InvoiceDocument from './InvoiceDocument.vue';
+import CreditNoteRegister from './CreditNoteRegister.vue';
+import SalesViewSwitch from './SalesViewSwitch.vue';
+import { creditBadge } from '../utils/creditNotes.js';
 import { formatMoney } from '../utils/money.js';
 
 const { locale } = useI18n();
@@ -108,7 +117,8 @@ const loading = ref(false);
 let debounceTimeout = null;
 
 const isModalOpen = ref(false);
-const selectedInvoice = ref(null);
+const view = ref('sales'); // or 'credits', the register
+const shown = ref(null); // { id, kind: 'invoice' | 'credit-note' }
 
 const extractArray = (payload) => {
   if (!payload) return [];
@@ -156,13 +166,18 @@ const triggerSearch = () => {
 const resetAndFetch = () => { fetchSales(); };
 
 const openInvoice = (sale) => {
-  selectedInvoice.value = sale;
+  shown.value = { id: sale.id, kind: 'invoice' };
+  isModalOpen.value = true;
+};
+
+const openCreditNote = (id) => {
+  shown.value = { id, kind: 'credit-note' };
   isModalOpen.value = true;
 };
 
 const closeModal = () => {
   isModalOpen.value = false;
-  selectedInvoice.value = null;
+  shown.value = null;
 };
 
 const printInvoice = () => { window.print(); };
@@ -193,6 +208,7 @@ onMounted(fetchSales);
 .text-success { color: #10b981; }
 .type-badge { padding: 3px 8px; border-radius: 4px; font-size: 0.68rem; font-weight: 700; background: #e2e8f0; }
 .badge { padding: 4px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: bold; }
+.badge.credited { background: #000; color: #fff; margin-left: 6px; white-space: nowrap; }
 .action-btn { background: #f8fafc; border: 1px solid #cbd5e1; cursor: pointer; font-size: 0.8rem; font-weight: 600; color: #0f172a; padding: 6px 10px; border-radius: 4px; }
 .action-btn:hover { background: #e2e8f0; }
 .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.4); display: flex; justify-content: center; align-items: center; z-index: 9999; }
