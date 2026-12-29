@@ -132,6 +132,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSalesStore } from '../stores/sales'
 import ResellersMap from './ResellersMap.vue'
+import { isFullyCredited, revenueEntries } from '../utils/creditNotes.js'
 import axios from 'axios'
 
 const { t } = useI18n()
@@ -221,7 +222,7 @@ const revenueResellers = computed(() => {
 })
 
 const averageBasket = computed(() => {
-  const totalPaid = salesStore.sales.filter(s => ['PAID', 'COMPLETED', 'PAYÉ', 'PAYE'].includes(String(s.status || '').toUpperCase())).length
+  const totalPaid = salesStore.sales.filter(s => !isFullyCredited(s) && ['PAID', 'COMPLETED', 'PAYÉ', 'PAYE'].includes(String(s.status || '').toUpperCase())).length
   return totalPaid ? (revenueDirect.value + revenueResellers.value) / totalPaid : 0
 })
 
@@ -280,11 +281,11 @@ const donutOptionsResellerPerf = computed(() => ({ ...baseDonutOptions, colors: 
 
 const lineData = computed(() => {
   const dataMap = {}
-  salesStore.sales.filter(s => ['PAID', 'COMPLETED', 'PAYÉ', 'PAYE'].includes(String(s.status || '').toUpperCase()))
+  revenueEntries(salesStore.sales.filter(s => ['PAID', 'COMPLETED', 'PAYÉ', 'PAYE'].includes(String(s.status || '').toUpperCase())))
     .forEach(s => {
-      const d = new Date(s.created_at)
+      const d = new Date(s.date)
       const key = `${d.toLocaleString('default', { month: 'short' })} ${d.getFullYear().toString().slice(-2)}`
-      dataMap[key] = (dataMap[key] || 0) + Number(s.total_amount)
+      dataMap[key] = (dataMap[key] || 0) + s.amount
     })
   return { series: [{ name: `CA (${companyCurrency.value})`, data: Object.values(dataMap) }], categories: Object.keys(dataMap) }
 })

@@ -22,6 +22,22 @@
         <button type="button" class="notice-btn" :disabled="issuing" @click="issue">{{ $t('invoice.issue') }}</button>
       </div>
 
+      <!-- On screen only: an issued invoice never changes, its credit notes are separate documents -->
+      <div v-if="creditNotes.length" class="notice">
+        <strong>{{ $t('creditNote.onInvoice') }}</strong>
+        <ul>
+          <li v-for="note in creditNotes" :key="note.id">
+            <button type="button" class="notice-link" @click="$emit('open-credit-note', note.id)">{{ note.number }}</button>
+            {{ $t('creditNote.onInvoiceLine', { date: day(note.date), amount: money(note.gross), reason: note.reason }) }}
+          </li>
+        </ul>
+        <p>{{ $t('creditNote.left', { amount: money(invoice.credit.remaining) }) }}</p>
+      </div>
+      <div v-else-if="invoice.credit?.full_only" class="notice">
+        <strong>{{ $t('creditNote.missingTitle') }}</strong>
+        <p>{{ $t('creditNote.missingText') }}</p>
+      </div>
+
       <article ref="paper" class="invoice-paper">
         <header class="invoice-header">
           <div class="issuer">
@@ -33,17 +49,22 @@
             <h2>{{ title }}</h2>
             <p v-if="invoice.issued"><strong>{{ $t('invoice.number') }}</strong> {{ invoice.invoice_number }}</p>
             <p v-if="invoice.issued"><strong>{{ $t('invoice.date') }}</strong> {{ day(invoice.invoice_date) }}</p>
-            <p><strong>{{ $t(isRestock ? 'invoice.date' : 'invoice.saleDate') }}</strong> {{ day(invoice.created_at) }}</p>
-            <p><strong>{{ $t('invoice.reference') }}</strong> {{ invoice.reference }}</p>
-            <p><strong>{{ $t('invoice.status') }}</strong> {{ statusLabel }}</p>
+            <p v-if="note"><strong>{{ $t('creditNote.originalInvoice') }}</strong> {{ $t('creditNote.originalRef', { number: note.invoice_number, date: day(note.invoice_date) }) }}</p>
+            <template v-else>
+              <p><strong>{{ $t(isRestock ? 'invoice.date' : 'invoice.saleDate') }}</strong> {{ day(invoice.created_at) }}</p>
+              <p><strong>{{ $t('invoice.reference') }}</strong> {{ invoice.reference }}</p>
+              <p><strong>{{ $t('invoice.status') }}</strong> {{ statusLabel }}</p>
+            </template>
           </div>
         </header>
 
         <p v-if="invoice.status === 'CANCELLED'" class="banner">{{ $t('invoice.cancelledBanner') }}</p>
         <p v-else-if="!invoice.issued && !isRestock && !isQuote" class="banner">{{ $t('invoice.notAnInvoice') }}</p>
 
+        <p v-if="note" class="credit-reason"><strong>{{ $t('creditNote.reason') }}</strong> {{ note.reason }}</p>
+
         <section class="bill-to">
-          <h3>{{ $t(isRestock ? 'invoice.requestingDepot' : 'invoice.billedTo') }}</h3>
+          <h3>{{ $t(note ? 'creditNote.customer' : isRestock ? 'invoice.requestingDepot' : 'invoice.billedTo') }}</h3>
           <p class="client-name">
             {{ invoice.customer.name || $t('salesHistory.walkInClient') }}
             <span v-if="invoice.customer.depot">({{ invoice.customer.depot }})</span>
@@ -66,9 +87,9 @@
           </thead>
           <tbody>
             <tr v-for="line in invoice.lines" :key="line.id">
-              <td>{{ line.description || $t('salesHistory.article') }}</td>
-              <td class="num">{{ line.quantity }}</td>
-              <td class="num">{{ money(withVat ? line.unit_net : line.unit_price, 2) }}</td>
+              <td>{{ line.description || $t('salesHistory.article') }}<span v-if="note && !line.quantity"> ({{ $t('creditNote.reductionLine') }})</span></td>
+              <td class="num">{{ note && !line.quantity ? '' : line.quantity }}</td>
+              <td class="num">{{ note && !line.quantity ? '' : money(withVat ? line.unit_net : line.unit_price, 2) }}</td>
               <td v-if="withVat" class="num">{{ formatRate(line.vat_rate, locale) }}</td>
               <td class="num">{{ money(withVat ? line.net : line.total) }}</td>
               <td v-if="withVat" class="num">{{ money(line.gross) }}</td>
@@ -99,7 +120,7 @@
           <div v-if="withVat" class="total-row"><span>{{ $t('invoice.netAmount') }}</span><span>{{ money(invoice.totals.net) }}</span></div>
           <div v-if="withVat" class="total-row"><span>{{ $t('invoice.vat') }}</span><span>{{ money(invoice.totals.vat) }}</span></div>
           <div class="total-row grand-total">
-            <span>{{ $t(withVat ? 'invoice.grandTotalVat' : 'invoice.grandTotal') }}</span><span>{{ money(invoice.totals.gross) }}</span>
+            <span>{{ $t(`${note ? 'creditNote' : 'invoice'}.${withVat ? 'grandTotalVat' : 'grandTotal'}`) }}</span><span>{{ money(invoice.totals.gross) }}</span>
           </div>
         </section>
 
@@ -112,7 +133,7 @@
         </section>
 
         <footer class="invoice-footer">
-          <p>{{ $t('invoice.thankYou') }}</p>
+          <p v-if="!note">{{ $t('invoice.thankYou') }}</p>
           <p class="small">{{ $t('invoice.generatedBy') }}</p>
         </footer>
       </article>
@@ -127,9 +148,14 @@ import { useI18n } from 'vue-i18n'
 import '@fontsource/abeezee/latin.css'
 import '@fontsource/ysabeau-office/latin-600.css'
 import { formatMoney, formatRate } from '../utils/money.js'
+import { creditNotesUrl } from '../utils/creditNotes.js'
 
-const props = defineProps({ documentId: { type: String, required: true } })
-const emit = defineEmits(['open-settings', 'issued'])
+const props = defineProps({
+  documentId: { type: String, required: true },
+  // The same paper prints both: a credit note carries the same legal identity as an invoice.
+  kind: { type: String, default: 'invoice' } // or 'credit-note'
+})
+const emit = defineEmits(['open-settings', 'issued', 'open-credit-note'])
 
 const { t, locale } = useI18n()
 const invoice = ref(null)
@@ -140,7 +166,9 @@ const issueError = ref('')
 const paper = ref(null)
 const isAdmin = localStorage.getItem('userRole') === 'ADMIN'
 
-const endpoint = () => `${import.meta.env.VITE_API_URL}/sales/documents/${props.documentId}/invoice`
+const endpoint = () => (props.kind === 'credit-note'
+  ? creditNotesUrl(`/${props.documentId}`)
+  : `${import.meta.env.VITE_API_URL}/sales/documents/${props.documentId}/invoice`)
 const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` })
 
 const load = async () => {
@@ -171,11 +199,14 @@ const issue = async () => {
   await load()
 }
 
+const note = computed(() => invoice.value.credit_note || null)
+const creditNotes = computed(() => invoice.value.credit?.notes || [])
 const isRestock = computed(() => String(invoice.value.type).toUpperCase().includes('RESTOCK'))
 const isQuote = computed(() => invoice.value.type === 'QUOTE')
 const withVat = computed(() => invoice.value.vat_liable === true)
 const country = computed(() => invoice.value.issuer.country || 'ZZ')
 const title = computed(() => {
+  if (note.value) return t('creditNote.title')
   if (isRestock.value) return t('invoice.purchaseOrder')
   if (isQuote.value) return t('invoice.quote')
   return invoice.value.issued ? t('invoice.invoice') : t('salesHistory.saleReceiptTitle')
@@ -228,7 +259,7 @@ onBeforeUnmount(() => {
   afterPrint()
 })
 
-watch(() => props.documentId, () => { invoice.value = null; load() }, { immediate: true })
+watch(() => [props.kind, props.documentId], () => { invoice.value = null; load() }, { immediate: true })
 defineExpose({ invoice, paper, reload: load, money })
 </script>
 
@@ -242,6 +273,8 @@ defineExpose({ invoice, paper, reload: load, money })
 .notice { margin: 20px 40px 0; padding: 16px 20px; background: #fff; border: 1px solid #000; border-radius: 8px; font-size: 0.85rem; line-height: 1.5; color: #222; }
 .notice ul { margin: 8px 0; padding-left: 20px; }
 .notice p { margin-top: 4px; }
+.notice-link { background: none; border: none; padding: 0; font: inherit; font-weight: 700; color: #000; text-decoration: underline; cursor: pointer; }
+.credit-reason { margin-top: 16px; padding: 8px 12px; border: 1px solid #000; overflow-wrap: anywhere; }
 .notice-btn { margin-top: 10px; background: #000; color: #fff; border: none; border-radius: 20px; padding: 8px 18px; font-size: 0.8rem; cursor: pointer; }
 .notice-btn:disabled { opacity: 0.5; }
 
