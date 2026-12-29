@@ -30,6 +30,8 @@
     "methodFlexpaie": "Mobile money & DRC card · FlexPaie",
     "flexIntro": "Pay in US dollars or Congolese francs with M-Pesa, Airtel Money, Orange Money, Afrimoney or Visa / Mastercard. Each payment extends your access; paying several months ahead costs less.",
     "flexNotEnabled": "FlexPaie payment (mobile money and card) is not active on REM yet. No payment will be requested for now. Contact us to extend your access.",
+    "flexNotEnabledTrial": "FlexPaie payment (mobile money and card) is not active on REM yet. You can already start your 30-day free trial, with no payment.",
+    "trialError": "The trial could not be started. Try again.",
     "duration": "Duration",
     "monthsOption": "{n} months",
     "currency": "Currency",
@@ -56,9 +58,7 @@
     "alreadySubscribed": "Your company already has a running card subscription. It renews by itself: do not pay a second time. To change plan, contact us.",
     "activationPending": "Your payment is already recorded and your access is about to open. Do not pay a second time.",
     "adminOnly": "Your company's subscription is not active, or only the administrator can manage it. Please contact your company's administrator.",
-    "backToDashboard": "Back to the dashboard",
-    "flexNotEnabledTrial": "FlexPaie payment (mobile money and card) is not active on REM yet. You can already start your 30-day free trial, with no payment.",
-    "trialError": "The trial could not be started. Try again."
+    "backToDashboard": "Back to the dashboard"
   },
   "activation": {
     "waitingTitle": "Your subscription is being activated",
@@ -105,6 +105,26 @@
     "hasAccount": "Already have an account?",
     "signIn": "Sign in",
     "successAlert": "Account created successfully!"
+  },
+  "errors": {
+    "offline": "Cannot reach the server. Check your network, then try again.",
+    "timeout": "The server is taking too long to answer: the connection is slow. Try again.",
+    "server": "The server had a problem. Try again in a moment.",
+    "busy": "Too many requests in a short time. Wait a minute.",
+    "session": "Your session has expired. Sign in again.",
+    "EMAIL_TAKEN": "This e-mail address is already in use.",
+    "IDEMPOTENCY_MISMATCH": "This request was already used for another operation. Reload the page.",
+    "PAYMENT_PENDING": "A payment request is already waiting on your phone. Approve it, or wait three minutes before starting another one.",
+    "PAYMENT_IN_PROGRESS": "A payment request is already being sent. Wait a few seconds.",
+    "PAYMENT_UNCERTAIN": "FlexPaie did not answer in time. If a request appears on your phone, approve it: it will be counted. Do not pay twice.",
+    "ALREADY_PAID": "Your payment has just been confirmed: do not pay twice.",
+    "FLEXPAIE_UNREACHABLE": "FlexPaie cannot be reached right now. Try again in a moment."
+  },
+  "currencies": {
+    "CDF": "Congolese franc (CDF)",
+    "USD": "US dollar (USD)",
+    "EUR": "Euro (EUR)",
+    "XOF": "CFA franc (XOF)"
   },
   "resellerDash": {
     "overview": "Overview",
@@ -721,25 +741,5 @@
     "loadError": "These settings could not be loaded.",
     "saved": "Settings saved.",
     "fixErrors": "Some fields need correcting."
-  },
-  "errors": {
-    "offline": "Cannot reach the server. Check your network, then try again.",
-    "timeout": "The server is taking too long to answer: the connection is slow. Try again.",
-    "server": "The server had a problem. Try again in a moment.",
-    "busy": "Too many requests in a short time. Wait a minute.",
-    "session": "Your session has expired. Sign in again.",
-    "EMAIL_TAKEN": "This e-mail address is already in use.",
-    "IDEMPOTENCY_MISMATCH": "This request was already used for another operation. Reload the page.",
-    "PAYMENT_PENDING": "A payment request is already waiting on your phone. Approve it, or wait three minutes before starting another one.",
-    "PAYMENT_IN_PROGRESS": "A payment request is already being sent. Wait a few seconds.",
-    "PAYMENT_UNCERTAIN": "FlexPaie did not answer in time. If a request appears on your phone, approve it: it will be counted. Do not pay twice.",
-    "ALREADY_PAID": "Your payment has just been confirmed: do not pay twice.",
-    "FLEXPAIE_UNREACHABLE": "FlexPaie cannot be reached right now. Try again in a moment."
-  },
-  "currencies": {
-    "CDF": "Congolese franc (CDF)",
-    "USD": "US dollar (USD)",
-    "EUR": "Euro (EUR)",
-    "XOF": "CFA franc (XOF)"
   }
 }

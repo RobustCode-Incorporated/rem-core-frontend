@@ -152,6 +152,7 @@
 </template>
 
 <script setup>
+import { errorText } from '../utils/errors.js'
 import { ref, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
 import jsPDF from 'jspdf'
@@ -164,7 +165,6 @@ import CreditNoteRegister from './CreditNoteRegister.vue'
 import SalesViewSwitch from './SalesViewSwitch.vue'
 import { creditBadge } from '../utils/creditNotes.js'
 import { formatMoney } from '../utils/money.js'
-import { errorText } from '../utils/errors.js'
 import { useI18n } from 'vue-i18n'
 
 defineEmits(['open-settings'])

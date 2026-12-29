@@ -30,6 +30,8 @@
     "methodFlexpaie": "Mobile money & carte RDC · FlexPaie",
     "flexIntro": "Payez en dollars ou en francs congolais par M-Pesa, Airtel Money, Orange Money, Afrimoney ou carte Visa / Mastercard. Chaque paiement prolonge votre accès ; payer plusieurs mois d'avance coûte moins cher.",
     "flexNotEnabled": "Le paiement par FlexPaie (mobile money et carte) n'est pas encore activé sur REM. Aucun paiement ne vous sera demandé pour le moment. Contactez-nous pour prolonger votre accès.",
+    "flexNotEnabledTrial": "Le paiement par FlexPaie (mobile money et carte) n'est pas encore activé sur REM. Vous pouvez déjà commencer votre essai gratuit de 30 jours, sans paiement.",
+    "trialError": "Impossible de démarrer l'essai. Réessayez.",
     "duration": "Durée",
     "monthsOption": "{n} mois",
     "currency": "Devise",
@@ -56,9 +58,7 @@
     "alreadySubscribed": "Votre entreprise a déjà un abonnement par carte en cours. Il se renouvelle tout seul : ne payez pas une deuxième fois. Pour changer de plan, contactez-nous.",
     "activationPending": "Votre paiement est déjà enregistré et votre accès va s'ouvrir. Ne payez pas une deuxième fois.",
     "adminOnly": "L'abonnement de votre entreprise n'est pas actif, ou seul l'administrateur peut le gérer. Contactez l'administrateur de votre entreprise.",
-    "backToDashboard": "Retour au tableau de bord",
-    "flexNotEnabledTrial": "Le paiement par FlexPaie (mobile money et carte) n'est pas encore activé sur REM. Vous pouvez déjà commencer votre essai gratuit de 30 jours, sans paiement.",
-    "trialError": "Impossible de démarrer l'essai. Réessayez."
+    "backToDashboard": "Retour au tableau de bord"
   },
   "activation": {
     "waitingTitle": "Votre abonnement s'active",
@@ -105,6 +105,26 @@
     "hasAccount": "Déjà un compte ?",
     "signIn": "Se connecter",
     "successAlert": "Compte créé avec succès !"
+  },
+  "errors": {
+    "offline": "Pas de connexion au serveur. Vérifiez votre réseau, puis réessayez.",
+    "timeout": "Le serveur met trop de temps à répondre : la connexion est lente. Réessayez.",
+    "server": "Le serveur a rencontré un problème. Réessayez dans un instant.",
+    "busy": "Trop de demandes en peu de temps. Patientez une minute.",
+    "session": "Votre session a expiré. Reconnectez-vous.",
+    "EMAIL_TAKEN": "Cet e-mail est déjà utilisé.",
+    "IDEMPOTENCY_MISMATCH": "Cette demande a déjà servi pour une autre opération. Rechargez la page.",
+    "PAYMENT_PENDING": "Une demande de paiement attend déjà votre validation sur le téléphone. Validez-la, ou attendez trois minutes avant d'en lancer une autre.",
+    "PAYMENT_IN_PROGRESS": "Une demande de paiement est déjà en cours. Patientez quelques secondes.",
+    "PAYMENT_UNCERTAIN": "FlexPaie n'a pas répondu à temps. Si une demande apparaît sur votre téléphone, validez-la : elle sera prise en compte. Ne payez pas une deuxième fois.",
+    "ALREADY_PAID": "Votre paiement vient d'être confirmé : ne payez pas une deuxième fois.",
+    "FLEXPAIE_UNREACHABLE": "FlexPaie est injoignable pour le moment. Réessayez dans un instant."
+  },
+  "currencies": {
+    "CDF": "Franc congolais (CDF)",
+    "USD": "Dollar américain (USD)",
+    "EUR": "Euro (EUR)",
+    "XOF": "Franc CFA (XOF)"
   },
   "resellerDash": {
     "overview": "Vue d'ensemble",
@@ -721,25 +741,5 @@
     "loadError": "Impossible de charger ces paramètres.",
     "saved": "Paramètres enregistrés.",
     "fixErrors": "Certains champs sont à corriger."
-  },
-  "errors": {
-    "offline": "Pas de connexion au serveur. Vérifiez votre réseau, puis réessayez.",
-    "timeout": "Le serveur met trop de temps à répondre : la connexion est lente. Réessayez.",
-    "server": "Le serveur a rencontré un problème. Réessayez dans un instant.",
-    "busy": "Trop de demandes en peu de temps. Patientez une minute.",
-    "session": "Votre session a expiré. Reconnectez-vous.",
-    "EMAIL_TAKEN": "Cet e-mail est déjà utilisé.",
-    "IDEMPOTENCY_MISMATCH": "Cette demande a déjà servi pour une autre opération. Rechargez la page.",
-    "PAYMENT_PENDING": "Une demande de paiement attend déjà votre validation sur le téléphone. Validez-la, ou attendez trois minutes avant d'en lancer une autre.",
-    "PAYMENT_IN_PROGRESS": "Une demande de paiement est déjà en cours. Patientez quelques secondes.",
-    "PAYMENT_UNCERTAIN": "FlexPaie n'a pas répondu à temps. Si une demande apparaît sur votre téléphone, validez-la : elle sera prise en compte. Ne payez pas une deuxième fois.",
-    "ALREADY_PAID": "Votre paiement vient d'être confirmé : ne payez pas une deuxième fois.",
-    "FLEXPAIE_UNREACHABLE": "FlexPaie est injoignable pour le moment. Réessayez dans un instant."
-  },
-  "currencies": {
-    "CDF": "Franc congolais (CDF)",
-    "USD": "Dollar américain (USD)",
-    "EUR": "Euro (EUR)",
-    "XOF": "Franc CFA (XOF)"
   }
 }

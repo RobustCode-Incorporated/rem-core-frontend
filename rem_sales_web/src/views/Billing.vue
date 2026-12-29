@@ -224,12 +224,12 @@
 </template>
 
 <script setup>
+import { countryCode } from '../utils/countries.js'
+import { errorText } from '../utils/errors.js'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
-import { countryCode } from '../utils/countries.js'
-import { errorText } from '../utils/errors.js'
 import { hasAccess, storeAccess } from '../utils/subscription.js'
 
 const { t, locale } = useI18n()
