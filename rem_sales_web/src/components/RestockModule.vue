@@ -35,9 +35,9 @@
               <td class="font-bold">{{ doc.number || 'N/A' }}</td>
               <td>{{ formatDate(doc.created_at) }}</td>
               <td>
-                <span :class="['badge', String(doc.status || '').toLowerCase()]">{{ doc.status || $t('restockModule.unknownStatus') }}</span>
+                <span :class="['badge', String(doc.status || '').toLowerCase()]">{{ te(`sales.status.${doc.status}`) ? $t(`sales.status.${doc.status}`) : doc.status || $t('restockModule.unknownStatus') }}</span>
               </td>
-              <td class="font-bold">{{ Number(doc.total_amount || 0).toLocaleString() }} $</td>
+              <td class="font-bold">{{ formatMoney(doc.total_amount, doc.currency || currency, locale) }}</td>
             </tr>
           </tbody>
         </table>
@@ -51,8 +51,10 @@ import { ref, onMounted } from 'vue';
 import axios from 'axios';
 import { useI18n } from 'vue-i18n';
 import CreateRestockForm from './CreateRestockForm.vue';
+import { formatMoney } from '../utils/money.js';
 
-const { locale } = useI18n();
+const { locale, te } = useI18n();
+const currency = localStorage.getItem('companyCurrency') || 'USD';
 const showOrderForm = ref(false);
 const restockHistory = ref([]);
 const loading = ref(false);

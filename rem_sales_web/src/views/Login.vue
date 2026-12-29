@@ -75,6 +75,7 @@ import { useI18n } from 'vue-i18n';
 import axios from 'axios';
 import { useRouter, useRoute } from 'vue-router';
 import { storeSession, startOAuth } from '../utils/session';
+import { errorText } from '../utils/errors.js';
 
 const router = useRouter();
 const route = useRoute();
@@ -98,7 +99,7 @@ const handleLogin = async () => {
     storeSession(res.data, router);
   } catch (err) {
     console.error("Erreur login :", err)
-    alert(err.response?.data?.message || t('login.error'))
+    alert(errorText(t, err, t('login.error')))
   } finally {
     loading.value = false;
   }

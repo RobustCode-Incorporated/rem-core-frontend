@@ -28,21 +28,7 @@
           <label>{{ $t('register.companyName') }}</label>
           <input v-model="form.companyName" :placeholder="$t('register.companyPlaceholder')" required />
 
-          <div class="name-row">
-            <div class="input-half">
-              <label>{{ $t('register.country') }}</label>
-              <input v-model="form.country" :placeholder="$t('register.countryPlaceholder')" required />
-            </div>
-            <div class="input-half">
-              <label>{{ $t('register.currency') }}</label>
-              <select v-model="form.currency" class="currency-select" required>
-                <option value="USD">Dollar Américain (USD)</option>
-                <option value="EUR">Euro (EUR)</option>
-                <option value="CDF">Franc Congolais (CDF)</option>
-                <option value="XOF">Franc CFA (XOF)</option>
-              </select>
-            </div>
-          </div>
+          <CountryCurrencyFields v-model:country="form.country" v-model:currency="form.currency" />
 
           <div class="name-row">
             <div class="input-half">
@@ -114,6 +100,8 @@
 import { reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
+import CountryCurrencyFields from '../components/CountryCurrencyFields.vue'
+import { errorText } from '../utils/errors.js'
 import { useRouter } from 'vue-router'
 import { startOAuth } from '../utils/session'
 
@@ -126,8 +114,8 @@ const showPassword = ref(false)
 
 const form = reactive({
   companyName: '',
-  country: '',
-  currency: 'USD',
+  country: 'CD',
+  currency: 'CDF',
   firstName: '',
   lastName: '',
   email: '',
@@ -142,7 +130,7 @@ const handleRegister = async () => {
     alert(t('register.successAlert'))
     router.push('/login')
   } catch (err) {
-    error.value = err.response?.data?.error || t('common.error')
+    error.value = errorText(t, err, t('common.error'))
   } finally {
     loading.value = false
   }
@@ -213,6 +201,8 @@ const handleRegister = async () => {
 .login-form label { font-weight: 600; margin-bottom: 5px; display: block; color: #333; font-size: 0.9rem; }
 .login-form input, .currency-select { width: 100%; padding: 12px; margin-bottom: 20px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-family: inherit; }
 .currency-select { background-color: #fff; cursor: pointer; }
+.login-form .consent-label { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; line-height: 1.4; margin-bottom: 18px; }
+.login-form .consent-label input { width: auto; margin: 3px 0 0; }
 .name-row { display: flex; gap: 15px; }
 .input-half { flex: 1; }
 

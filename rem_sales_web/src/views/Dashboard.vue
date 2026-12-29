@@ -4,8 +4,8 @@
     <div v-if="daysRemaining !== null && daysRemaining > 0" class="success-activation-banner">
       <div class="success-banner-content">
         <span>
-          🚀 <strong>Mode PRO Cadeau Actif !</strong> Il vous reste <strong>{{ daysRemaining }} jours</strong> d'essai gratuit.
-          <span class="plan-badge">Futur : {{ formattedTargetPlan }}</span>
+          🚀 <strong>{{ $t('dashboard.trialBanner', { n: daysRemaining }) }}</strong>
+          <span class="plan-badge">{{ $t('dashboard.trialPlan', { plan: formattedTargetPlan }) }}</span>
         </span>
       </div>
     </div>
@@ -14,7 +14,7 @@
     <div v-if="renewalDaysLeft !== null" class="success-activation-banner renewal-banner">
       <div class="success-banner-content">
         <span>
-          Votre accès se termine dans <strong>{{ renewalDaysLeft }} jour(s)</strong>.
+          <strong>{{ $t('dashboard.accessEnds', { n: renewalDaysLeft }) }}</strong>
           <router-link to="/billing" class="renew-link">{{ $t('billing.renewTitle') }}</router-link>
         </span>
       </div>
@@ -28,7 +28,7 @@
       </div>
 
       <button class="mobile-menu-toggle" @click="toggleMobileMenu" aria-label="Ouvrir le menu">
-        {{ isMobileMenuOpen ? 'Fermer' : 'Menu' }}
+        {{ $t(isMobileMenuOpen ? 'common.close' : 'common.menu') }}
       </button>
 
       <!-- Navigation Droite : Minimaliste restaurée -->
@@ -137,7 +137,7 @@ const activeComponent = computed(() => {
 })
 
 const formattedTargetPlan = computed(() => {
-  if (!targetPlan.value) return 'Non défini'
+  if (!targetPlan.value) return ''
   return targetPlan.value.charAt(0).toUpperCase() + targetPlan.value.slice(1)
 })
 
@@ -207,7 +207,7 @@ const loadCompany = async () => {
     } catch (err) {
       console.error("Erreur lors de la récupération des données de l'essai :", err)
       targetPlan.value = localStorage.getItem('chosen_plan') || 'entrée'
-      daysRemaining.value = 30
+      daysRemaining.value = null
     }
   }
 }

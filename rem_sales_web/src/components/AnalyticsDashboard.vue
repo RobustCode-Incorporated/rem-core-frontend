@@ -4,6 +4,10 @@
     <div class="analytics-lead">
       <h2>{{ $t('analytics.title') }}</h2>
       <p>{{ $t('analytics.subtitle') }} <span class="plan-badge">{{ currentPlan.toUpperCase() }}</span></p>
+      <label v-if="currencies.length > 1" class="currency-choice">
+        {{ $t('billing.currency') }}
+        <select v-model="currency"><option v-for="c in currencies" :key="c" :value="c">{{ c }}</option></select>
+      </label>
     </div>
 
     <div class="card-section-container">
@@ -25,7 +29,7 @@
 
       <div class="metric-card black-card">
         <span class="card-label">{{ $t('analytics.volumeTransactions') }}</span>
-        <h3 class="card-number">{{ salesStore.sales.length }}</h3>
+        <h3 class="card-number">{{ sales.length }}</h3>
         <span class="card-status status-sync">{{ $t('analytics.syncedItems') }}</span>
       </div>
 
@@ -155,7 +159,7 @@ const extractArray = (payload) => {
 };
 
 onMounted(async () => {
-  const companyId = localStorage.getItem('companyId') || 'b95f3b70-9d08-4ea0-95ca-961cf7df688f'
+  const companyId = localStorage.getItem('companyId')
   const token = localStorage.getItem('token')
   const headers = { Authorization: `Bearer ${token}` }
 
@@ -182,7 +186,7 @@ const formatCurrency = (value) => {
   if (isNaN(value) || value === null) return '0'
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
-    currency: companyCurrency.value,
+    currency: currency.value,
     maximumFractionDigits: 2
   }).format(value)
 }
@@ -196,9 +200,16 @@ const isProOrAbove = computed(() => {
   return ['pro', 'unlimited'].includes(currentPlan.value)
 })
 
+// One currency at a time: francs and dollars are never added together.
+const currencyOf = (s) => s.currency || companyCurrency.value
+const currencies = computed(() => [...new Set([companyCurrency.value, ...salesStore.sales.map(currencyOf)])])
+const currency = ref(companyCurrency.value)
+const sales = computed(() => salesStore.sales.filter((s) => currencyOf(s) === currency.value))
+const products = computed(() => salesStore.productAnalytics.filter((i) => currencyOf(i) === currency.value))
+
 // --- 📊 CALCULS KPI ---
 const revenueDirect = computed(() => {
-  return salesStore.sales
+  return sales.value
     .filter(s => {
       const type = String(s.type || '').toUpperCase()
       const status = String(s.status || '').toUpperCase()
@@ -210,7 +221,7 @@ const revenueDirect = computed(() => {
 })
 
 const revenueResellers = computed(() => {
-  return salesStore.sales
+  return sales.value
     .filter(s => {
       const type = String(s.type || '').toUpperCase()
       const status = String(s.status || '').toUpperCase()
@@ -222,13 +233,13 @@ const revenueResellers = computed(() => {
 })
 
 const averageBasket = computed(() => {
-  const totalPaid = salesStore.sales.filter(s => !isFullyCredited(s) && ['PAID', 'COMPLETED', 'PAYÉ', 'PAYE'].includes(String(s.status || '').toUpperCase())).length
+  const totalPaid = sales.value.filter(s => !isFullyCredited(s) && ['PAID', 'COMPLETED', 'PAYÉ', 'PAYE'].includes(String(s.status || '').toUpperCase())).length
   return totalPaid ? (revenueDirect.value + revenueResellers.value) / totalPaid : 0
 })
 
 // --- 🍩 SERIES DATA ---
 const restockSeries = computed(() => {
-  const restocks = salesStore.sales.filter(s => String(s.type || '').toUpperCase().includes('STOCK'))
+  const restocks = sales.value.filter(s => String(s.type || '').toUpperCase().includes('STOCK'))
   return [
     restocks.filter(s => ['PAID', 'COMPLETED', 'PAYÉ', 'PAYE'].includes(String(s.status || '').toUpperCase())).length,
     restocks.filter(s => ['DRAFT', 'PENDING', 'EN_ATTENTE'].includes(String(s.status || '').toUpperCase())).length,
@@ -237,26 +248,26 @@ const restockSeries = computed(() => {
 })
 
 const salesSeries = computed(() => {
-  const sales = salesStore.sales.filter(s => {
+  const list = sales.value.filter(s => {
     const type = String(s.type || '').toUpperCase()
     const hasReseller = !!s.reseller_id || !!s.resellerId || !!s.reseller_name
     return ['SALE', 'VENTE'].includes(type) && hasReseller
   })
   return [
-    sales.filter(s => ['PAID', 'COMPLETED', 'PAYÉ', 'PAYE'].includes(String(s.status || '').toUpperCase())).length,
-    sales.filter(s => ['DRAFT', 'PENDING'].includes(String(s.status || '').toUpperCase())).length,
-    sales.filter(s => ['CANCELLED', 'ANNULE'].includes(String(s.status || '').toUpperCase())).length
+    list.filter(s => ['PAID', 'COMPLETED', 'PAYÉ', 'PAYE'].includes(String(s.status || '').toUpperCase())).length,
+    list.filter(s => ['DRAFT', 'PENDING'].includes(String(s.status || '').toUpperCase())).length,
+    list.filter(s => ['CANCELLED', 'ANNULE'].includes(String(s.status || '').toUpperCase())).length
   ]
 })
 
 const productData = computed(() => ({
-  labels: salesStore.productAnalytics.map(i => i.product_name),
-  series: salesStore.productAnalytics.map(i => Number(i.total_revenue))
+  labels: products.value.map(i => i.product_name),
+  series: products.value.map(i => Number(i.total_revenue))
 }))
 
 const resellerPerformanceData = computed(() => {
   const map = {}
-  salesStore.sales
+  sales.value
     .filter(s => ['PAID', 'COMPLETED', 'PAYÉ', 'PAYE'].includes(String(s.status || '').toUpperCase()) && s.reseller_name)
     .forEach(s => { map[s.reseller_name] = (map[s.reseller_name] || 0) + Number(s.total_amount || 0) })
   const sorted = Object.entries(map).sort((a, b) => b[1] - a[1])
@@ -274,20 +285,20 @@ const baseDonutOptions = {
   dataLabels: { enabled: false }
 }
 
-const donutOptionsRestock = { ...baseDonutOptions, colors: ['#10b981', '#f59e0b', '#ef4444'], labels: ['Validés', 'Attente', 'Annulés'] }
-const donutOptionsSales = { ...baseDonutOptions, colors: ['#10b981', '#f59e0b', '#ef4444'], labels: ['Payées', 'Brouillons', 'Annulées'] }
+const donutOptionsRestock = { ...baseDonutOptions, colors: ['#10b981', '#f59e0b', '#ef4444'], labels: [t('map.paid'), t('map.draft'), t('map.cancelled')] }
+const donutOptionsSales = { ...baseDonutOptions, colors: ['#10b981', '#f59e0b', '#ef4444'], labels: [t('map.paid'), t('map.draft'), t('map.cancelled')] }
 const donutOptionsProduct = computed(() => ({ ...baseDonutOptions, colors: ['#3b82f6', '#10b981', '#8b5cf6', '#f59e0b'], labels: productData.value.labels }))
 const donutOptionsResellerPerf = computed(() => ({ ...baseDonutOptions, colors: ['#1e3a8a', '#3b82f6', '#93c5fd'], labels: resellerPerformanceData.value.labels }))
 
 const lineData = computed(() => {
   const dataMap = {}
-  revenueEntries(salesStore.sales.filter(s => ['PAID', 'COMPLETED', 'PAYÉ', 'PAYE'].includes(String(s.status || '').toUpperCase())))
+  revenueEntries(sales.value.filter(s => ['PAID', 'COMPLETED', 'PAYÉ', 'PAYE'].includes(String(s.status || '').toUpperCase())))
     .forEach(s => {
       const d = new Date(s.date)
       const key = `${d.toLocaleString('default', { month: 'short' })} ${d.getFullYear().toString().slice(-2)}`
       dataMap[key] = (dataMap[key] || 0) + s.amount
     })
-  return { series: [{ name: `CA (${companyCurrency.value})`, data: Object.values(dataMap) }], categories: Object.keys(dataMap) }
+  return { series: [{ name: `CA (${currency.value})`, data: Object.values(dataMap) }], categories: Object.keys(dataMap) }
 })
 
 const lineOptions = computed(() => ({
@@ -304,6 +315,8 @@ const lineOptions = computed(() => ({
 .analytics-wrapper { display: flex; flex-direction: column; gap: 32px; padding-bottom: 40px; }
 .analytics-lead h2 { font-size: 1.4rem; font-weight: 700; text-transform: uppercase; margin-bottom: 4px; display: flex; align-items: center; gap: 10px; }
 .analytics-lead p { font-size: 0.85rem; color: #707070; }
+.currency-choice { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.85rem; font-weight: 600; }
+.currency-choice select { padding: 6px 10px; border: 1px solid #ddd; border-radius: 8px; background: #fff; }
 .plan-badge { background: #000; color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: bold; letter-spacing: 0.5px; }
 
 .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }

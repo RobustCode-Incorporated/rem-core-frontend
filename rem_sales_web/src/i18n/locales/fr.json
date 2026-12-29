@@ -29,7 +29,7 @@
     "methodStripe": "Carte internationale · Stripe",
     "methodFlexpaie": "Mobile money & carte RDC · FlexPaie",
     "flexIntro": "Payez en dollars ou en francs congolais par M-Pesa, Airtel Money, Orange Money, Afrimoney ou carte Visa / Mastercard. Chaque paiement prolonge votre accès ; payer plusieurs mois d'avance coûte moins cher.",
-    "flexNotEnabled": "Le paiement FlexPaie sera disponible très bientôt.",
+    "flexNotEnabled": "Le paiement par FlexPaie (mobile money et carte) n'est pas encore activé sur REM. Aucun paiement ne vous sera demandé pour le moment. Contactez-nous pour prolonger votre accès.",
     "duration": "Durée",
     "monthsOption": "{n} mois",
     "currency": "Devise",
@@ -56,7 +56,9 @@
     "alreadySubscribed": "Votre entreprise a déjà un abonnement par carte en cours. Il se renouvelle tout seul : ne payez pas une deuxième fois. Pour changer de plan, contactez-nous.",
     "activationPending": "Votre paiement est déjà enregistré et votre accès va s'ouvrir. Ne payez pas une deuxième fois.",
     "adminOnly": "L'abonnement de votre entreprise n'est pas actif, ou seul l'administrateur peut le gérer. Contactez l'administrateur de votre entreprise.",
-    "backToDashboard": "Retour au tableau de bord"
+    "backToDashboard": "Retour au tableau de bord",
+    "flexNotEnabledTrial": "Le paiement par FlexPaie (mobile money et carte) n'est pas encore activé sur REM. Vous pouvez déjà commencer votre essai gratuit de 30 jours, sans paiement.",
+    "trialError": "Impossible de démarrer l'essai. Réessayez."
   },
   "activation": {
     "waitingTitle": "Votre abonnement s'active",
@@ -66,7 +68,7 @@
     "retry": "Vérifier à nouveau"
   },
   "legal": {
-    "title": "Engagement de confidentialité et de traitement des données – Inscriptions PME",
+    "title": "Engagement de confidentialité et de traitement des données : Inscriptions PME",
     "lastUpdate": "Dernière mise à jour : 18 juillet 2026",
     "intro": "Le présent engagement encadre la collecte et le traitement des données transmises lors de l'ouverture d'un espace PME sur la plateforme ROBUST ENTERPRISE MANAGEMENT (« REM »). En validant l'inscription, le représentant de la PME reconnaît agir avec pouvoir et consent à ce que les informations renseignées soient exploitées dans les limites strictes de la finalité ci-dessous.",
     "s1Title": "1. Finalité du traitement",
@@ -87,7 +89,6 @@
     "companyName": "Nom de l'entreprise",
     "companyPlaceholder": "Ex: Pharmacie du Centre",
     "country": "Pays",
-    "countryPlaceholder": "Ex: RDC",
     "currency": "Devise Principale",
     "firstName": "Prénom",
     "firstNamePlaceholder": "Prénom",
@@ -135,7 +136,10 @@
     "products": "Articles",
     "resellers": "Revendeurs",
     "globe3d": " Carte 3D",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "trialBanner": "Essai gratuit : encore {n} jour(s) avec toutes les fonctions.",
+    "trialPlan": "Plan choisi : {plan}",
+    "accessEnds": "Votre accès se termine dans {n} jour(s)."
   },
   "login": {
     "title": "Connexion Administrateur",
@@ -168,22 +172,22 @@
     "planPro": "Plan Professionnel",
     "timeEvolution": "Évolution Temporelle des Flux Globaux",
     "revenueByProduct": "Parts du CA par Produit",
-    "loadingChart": "Chargement...",
+    "loadingChart": "Aucune vente",
     "topResellers": "Top Performance Revendeurs",
     "noActiveRevenue": "Aucun CA actif"
   },
   "reseller": {
     "addTitle": "Ajouter un nouveau revendeur",
     "firstName": "Prénom",
-    "firstNamePlaceholder": "Ex: Jean",
+    "firstNamePlaceholder": "Ex : Patrick",
     "lastName": "Nom",
-    "lastNamePlaceholder": "Ex: Dupont",
+    "lastNamePlaceholder": "Ex : Mbuyi",
     "email": "Email (Connexion)",
     "emailPlaceholder": "revendeur{'@'}email.com",
     "phone": "Téléphone",
     "phonePlaceholder": "+243 XXX XXX XXX",
     "depot": "Nom du Dépôt",
-    "depotPlaceholder": "Ex: Dépôt Centre-Ville",
+    "depotPlaceholder": "Ex : Dépôt Gombe",
     "password": "Mot de passe",
     "submitLoading": "Enregistrement...",
     "submit": "Créer le compte revendeur",
@@ -197,7 +201,7 @@
     "gpsWait": "En attente",
     "empty": "Aucun revendeur enregistré.",
     "createSuccess": "Revendeur créé avec succès et accès généré !",
-    "createError": "Erreur lors de la création : vérifiez que l'email n'est pas déjà utilisé."
+    "createError": "Le revendeur n'a pas été créé. Réessayez."
   },
   "invoice": {
     "print": "Imprimer / PDF",
@@ -360,8 +364,12 @@
     "popupDepot": "Dépôt:",
     "popupNoDepot": "Aucun",
     "popupNoPhone": "Non renseigné",
-    "popupLoading": "Calcul des flux Neon...",
-    "popupError": "Erreur d'agrégation de la performance."
+    "popupLoading": "Calcul en cours...",
+    "popupError": "Impossible de charger ces chiffres.",
+    "paid": "Payé",
+    "draft": "En attente",
+    "cancelled": "Annulé",
+    "addressExample": "Ex : Boulevard du 30 Juin, Kinshasa"
   },
   "product": {
     "addTitle": "Ajouter un nouvel article",
@@ -388,7 +396,8 @@
     "vatDefault": "Taux de l'entreprise",
     "vatError": "Le taux de TVA n'a pas été enregistré.",
     "priceGross": "TVA comprise",
-    "priceNet": "hors TVA"
+    "priceNet": "hors TVA",
+    "loadError": "Impossible de charger le catalogue."
   },
   "inventory": {
     "title": "État Global des Stocks",
@@ -440,7 +449,18 @@
     "colStatus": "Statut",
     "colActions": "Actions",
     "typeRestock": "RESTOCK",
-    "typeSale": "VENTE"
+    "typeSale": "VENTE",
+    "collectDone": "Paiement enregistré, stocks mis à jour.",
+    "collectError": "Le paiement n'a pas été enregistré. Réessayez.",
+    "cancelConfirm": "Annuler ce document ? Les stocks correspondants seront recalculés.",
+    "cancelDone": "Document annulé.",
+    "cancelError": "Le document n'a pas été annulé. Réessayez.",
+    "status": {
+      "PAID": "Payé",
+      "DRAFT": "En attente",
+      "CANCELLED": "Annulé",
+      "SENT": "Envoyé"
+    }
   },
   "settings": {
     "title": "Paramètres du compte",
@@ -579,13 +599,13 @@
   "quickSale": {
     "clientInfoTitle": "Informations Client (Détail)",
     "fullNameLabel": "Nom complet *",
-    "fullNamePlaceholder": "Ex: Jean Dupont",
+    "fullNamePlaceholder": "Ex : Marie Kabongo",
     "phoneLabel": "Téléphone",
-    "phonePlaceholder": "+32...",
+    "phonePlaceholder": "+243 81 234 5678",
     "emailLabel": "Email",
     "emailPlaceholder": "client{'@'}gmail.com",
     "addressLabel": "Adresse de livraison / résidence",
-    "addressPlaceholder": "Rue de la Loi, Bruxelles...",
+    "addressPlaceholder": "Avenue, numéro, commune...",
     "stockSectionTitle": "Articles disponibles dans votre dépôt",
     "loadingStock": "Chargement de votre inventaire...",
     "emptyStock": "Aucun article dans votre dépôt actuellement. Veuillez demander un réapprovisionnement.",
@@ -602,7 +622,14 @@
     "errorGeneric": "Erreur lors de la validation : ",
     "taxIdLabel": "N° fiscal du client (professionnel)",
     "taxIdPlaceholder": "NIF ou n° de TVA",
-    "totalCharged": "Total à encaisser : {amount}"
+    "totalCharged": "Total à encaisser : {amount}",
+    "stockLoadError": "Impossible de charger votre stock.",
+    "pendingTitle": "Vente non confirmée",
+    "pendingText": "La vente à {client} ({count} article(s)) a été envoyée, mais la réponse du serveur n'est pas arrivée. Renvoyez-la : si elle est déjà enregistrée, elle ne le sera pas une deuxième fois.",
+    "pendingRetry": "Renvoyer la vente",
+    "pendingDrop": "Abandonner",
+    "pendingDropConfirm": "Vérifiez d'abord dans l'historique que cette vente n'y figure pas. Abandonner l'envoi n'annule pas une vente déjà enregistrée. Continuer ?",
+    "pendingLogout": "Une vente n'est pas encore confirmée par le serveur. Si vous vous déconnectez, vous ne pourrez plus la renvoyer. Se déconnecter quand même ?"
   },
   "productList": {
     "title": "Catalogue des Articles"
@@ -673,7 +700,7 @@
     "liableYes": "L'entreprise est assujettie à la TVA",
     "liableNo": "L'entreprise n'est pas assujettie, ou bénéficie d'une franchise",
     "rateHint": {
-      "CD": "Taux normal : 16 %. Un autre taux peut être fixé produit par produit.",
+      "CD": "Taux en RDC : 16 % (normal), 5 % et 1 % (réduits), 0 %. Un autre taux peut être fixé produit par produit. Votre comptable confirme le taux de chaque produit.",
       "BE": "Taux normal : 21 %. Les taux de 12, 6 et 0 % se fixent produit par produit.",
       "ZZ": "Taux normal de votre pays. Un autre taux peut être fixé produit par produit."
     },
@@ -694,5 +721,25 @@
     "loadError": "Impossible de charger ces paramètres.",
     "saved": "Paramètres enregistrés.",
     "fixErrors": "Certains champs sont à corriger."
+  },
+  "errors": {
+    "offline": "Pas de connexion au serveur. Vérifiez votre réseau, puis réessayez.",
+    "timeout": "Le serveur met trop de temps à répondre : la connexion est lente. Réessayez.",
+    "server": "Le serveur a rencontré un problème. Réessayez dans un instant.",
+    "busy": "Trop de demandes en peu de temps. Patientez une minute.",
+    "session": "Votre session a expiré. Reconnectez-vous.",
+    "EMAIL_TAKEN": "Cet e-mail est déjà utilisé.",
+    "IDEMPOTENCY_MISMATCH": "Cette demande a déjà servi pour une autre opération. Rechargez la page.",
+    "PAYMENT_PENDING": "Une demande de paiement attend déjà votre validation sur le téléphone. Validez-la, ou attendez trois minutes avant d'en lancer une autre.",
+    "PAYMENT_IN_PROGRESS": "Une demande de paiement est déjà en cours. Patientez quelques secondes.",
+    "PAYMENT_UNCERTAIN": "FlexPaie n'a pas répondu à temps. Si une demande apparaît sur votre téléphone, validez-la : elle sera prise en compte. Ne payez pas une deuxième fois.",
+    "ALREADY_PAID": "Votre paiement vient d'être confirmé : ne payez pas une deuxième fois.",
+    "FLEXPAIE_UNREACHABLE": "FlexPaie est injoignable pour le moment. Réessayez dans un instant."
+  },
+  "currencies": {
+    "CDF": "Franc congolais (CDF)",
+    "USD": "Dollar américain (USD)",
+    "EUR": "Euro (EUR)",
+    "XOF": "Franc CFA (XOF)"
   }
 }

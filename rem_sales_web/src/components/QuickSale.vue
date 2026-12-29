@@ -1,5 +1,14 @@
 <template>
   <div class="caisse-container">
+    <div v-if="pending" class="pending-sale" role="alert">
+      <h3>{{ $t('quickSale.pendingTitle') }}</h3>
+      <p>{{ $t('quickSale.pendingText', { client: pending.payload.client.name, count: pending.payload.items.reduce((n, i) => n + i.quantity, 0) }) }}</p>
+      <p v-if="pendingError" class="pending-error">{{ pendingError }}</p>
+      <div class="pending-actions">
+        <button type="button" class="pending-retry" :disabled="isSubmitting" @click="sendSale">{{ $t(isSubmitting ? 'quickSale.submitProcessing' : 'quickSale.pendingRetry') }}</button>
+        <button type="button" class="pending-drop" :disabled="isSubmitting" @click="abandonSale">{{ $t('quickSale.pendingDrop') }}</button>
+      </div>
+    </div>
     <div class="left-panel">
       <div class="panel-section">
         <h3>{{ $t('quickSale.clientInfoTitle') }}</h3>
@@ -94,7 +103,7 @@
         <button 
           @click="processCheckout" 
           class="checkout-submit-btn" 
-          :disabled="cart.length === 0 || !clientForm.name || isSubmitting"
+          :disabled="cart.length === 0 || !clientForm.name || isSubmitting || Boolean(pending)"
         >
           {{ isSubmitting ? $t('quickSale.submitProcessing') : $t('quickSale.submitButton') }}
         </button>
@@ -108,6 +117,8 @@ import { ref, computed, onMounted } from 'vue';
 import axios from 'axios';
 import { useI18n } from 'vue-i18n';
 import { formatMoney } from '../utils/money.js';
+import { errorText } from '../utils/errors.js';
+import { clearPendingSale, newKey, outcomeUnknown, pendingSale, savePendingSale } from '../utils/requestKeys.js';
 
 const { t, locale } = useI18n();
 const resellerStock = ref([]);
@@ -146,7 +157,7 @@ const fetchResellerInventory = async () => {
   } catch (err) {
     console.error("Erreur chargement stock caisse:", err);
     resellerStock.value = [];
-    stockError.value = t('quickSale.errorGeneric') + (err.response?.data?.message || err.message);
+    stockError.value = errorText(t, err, t('quickSale.stockLoadError'));
   } finally {
     loadingStock.value = false;
   }
@@ -187,41 +198,59 @@ const totalArticlesCount = computed(() => {
   return cart.value.reduce((acc, item) => acc + item.selectedQty, 0);
 });
 
-const processCheckout = async () => {
-  if (!clientForm.value.name) return;
+// A sale is kept on the device, with its key, until the server has answered. Sent again, it is the same sale:
+// the server records it once, whatever happened to the first answer.
+const pending = ref(pendingSale());
+const pendingError = ref('');
+
+const processCheckout = () => {
+  if (!clientForm.value.name || pending.value || isSubmitting.value) return;
+  const sale = {
+    key: newKey(),
+    payload: {
+      client: { ...clientForm.value, company_id: localStorage.getItem('companyId') },
+      items: cart.value.map(item => ({ product_id: item.product_id, quantity: item.selectedQty }))
+    }
+  };
+  savePendingSale(sale);
+  return sendSale(sale);
+};
+
+const sendSale = async (event) => {
+  const sale = event?.key && event.payload ? event : pending.value;
   isSubmitting.value = true;
-
+  pendingError.value = '';
   try {
-    const payload = {
-      client: {
-        ...clientForm.value,
-        company_id: localStorage.getItem('companyId')
-      },
-      items: cart.value.map(item => ({
-        product_id: item.product_id,
-        quantity: item.selectedQty
-      }))
-    };
-
-    // 1. Soumission de la vente au serveur REM Core
-    const { data: sale } = await axios.post(`${import.meta.env.VITE_API_URL}/sales/retail-checkout`, payload, { headers });
-    
-    // ⚡ 2. Déclenchement immédiat de l'événement pour recalculer le Dashboard Stats
+    const { data } = await axios.post(`${import.meta.env.VITE_API_URL}/sales/retail-checkout`, sale.payload, {
+      headers: { ...headers, 'X-Idempotency-Key': sale.key }
+    });
+    clearPendingSale();
+    pending.value = null;
     window.dispatchEvent(new CustomEvent('sales-updated'));
-    
-    alert(t('quickSale.successMessage') + '\n' + t('quickSale.totalCharged', { amount: formatMoney(sale.totalAmount, sale.currency, locale.value) }));
-    
-    // Reset Form & Cart
+    alert(t('quickSale.successMessage') + '\n' + t('quickSale.totalCharged', { amount: formatMoney(data.totalAmount, data.currency, locale.value) }));
     cart.value = [];
     clientForm.value = { name: '', phone: '', email: '', address: '', tax_id: '' };
-    
-    // Refresh local stock updated values from DB
     await fetchResellerInventory();
   } catch (err) {
-    alert(t('quickSale.errorGeneric') + (err.response?.data?.message || err.message));
+    if (outcomeUnknown(err)) {
+      pending.value = sale;
+      pendingError.value = errorText(t, err, t('errors.server'));
+    } else {
+      // A clear refusal: nothing was recorded, the cart can be corrected.
+      clearPendingSale();
+      pending.value = null;
+      alert(t('quickSale.errorGeneric') + errorText(t, err, t('errors.server')));
+    }
   } finally {
     isSubmitting.value = false;
   }
+};
+
+const abandonSale = () => {
+  if (!confirm(t('quickSale.pendingDropConfirm'))) return;
+  clearPendingSale();
+  pending.value = null;
+  fetchResellerInventory();
 };
 
 onMounted(() => {
@@ -230,6 +259,15 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.pending-sale { grid-column: 1 / -1; flex-basis: 100%; background: #111; color: #fffafa; border-radius: 12px; padding: 18px; box-sizing: border-box; }
+.pending-sale h3 { margin: 0 0 6px; font-size: 1rem; color: #fffafa; }
+.pending-sale p { margin: 0 0 10px; font-size: 0.9rem; line-height: 1.45; }
+.pending-error { color: #fbbf24; }
+.pending-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pending-actions button { padding: 12px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; border: 1px solid #fffafa; }
+.pending-actions button:disabled { opacity: 0.6; cursor: wait; }
+.pending-retry { background: #fffafa; color: #111; }
+.pending-drop { background: transparent; color: #fffafa; }
 .caisse-container { display: grid; grid-template-columns: 1fr 400px; gap: 30px; max-width: 1200px; margin: 0 auto; padding: 20px 0; }
 .panel-section { background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 25px; margin-bottom: 25px; }
 .panel-section h3 { margin: 0 0 20px 0; font-size: 1.1rem; color: #111; border-bottom: 1px solid #f5f5f5; padding-bottom: 10px; }

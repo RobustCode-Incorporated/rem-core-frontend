@@ -1,5 +1,11 @@
 import { defineStore } from 'pinia'
 import axios from 'axios'
+import { i18n } from '../i18n.js'
+import { errorText } from '../utils/errors.js'
+import { requestKeys } from '../utils/requestKeys.js'
+
+const t = (key) => i18n.global.t(key)
+const keys = requestKeys()
 
 /**
  * CATALOG STORE
@@ -55,7 +61,7 @@ export const useCatalogStore = defineStore('catalog', {
 
       } catch (err) {
         console.error('Catalog Store Error:', err)
-        this.error = err.response?.data?.message || "Impossible de charger le catalogue."
+        this.error = errorText(t, err, t('product.loadError'))
         this.products = []
       } finally {
         this.loading = false
@@ -84,9 +90,10 @@ export const useCatalogStore = defineStore('catalog', {
             company_id: companyId 
           },
           { 
-            headers: { Authorization: `Bearer ${token}` } 
+            headers: { Authorization: `Bearer ${token}`, 'X-Idempotency-Key': keys.for(productData) } 
           }
         )
+        keys.done()
         
         // Rafraîchissement automatique du catalogue après succès
         await this.fetchProducts() 
@@ -95,7 +102,7 @@ export const useCatalogStore = defineStore('catalog', {
       } catch (err) {
         console.error('Save Product Error:', err)
         // Récupération de l'erreur spécifique envoyée par le serveur
-        this.error = err.response?.data?.error || "Erreur lors de la sauvegarde du produit."
+        this.error = errorText(t, err, t('product.saveError'))
         return false
       } finally {
         this.loading = false

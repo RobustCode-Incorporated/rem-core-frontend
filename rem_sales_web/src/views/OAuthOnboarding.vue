@@ -19,21 +19,7 @@
           <label>{{ $t('register.companyName') }}</label>
           <input v-model="form.companyName" :placeholder="$t('register.companyPlaceholder')" required />
 
-          <div class="name-row">
-            <div class="input-half">
-              <label>{{ $t('register.country') }}</label>
-              <input v-model="form.country" :placeholder="$t('register.countryPlaceholder')" required />
-            </div>
-            <div class="input-half">
-              <label>{{ $t('register.currency') }}</label>
-              <select v-model="form.currency" class="currency-select" required>
-                <option value="USD">Dollar Américain (USD)</option>
-                <option value="EUR">Euro (EUR)</option>
-                <option value="CDF">Franc Congolais (CDF)</option>
-                <option value="XOF">Franc CFA (XOF)</option>
-              </select>
-            </div>
-          </div>
+          <CountryCurrencyFields v-model:country="form.country" v-model:currency="form.currency" />
 
           <div class="consent-block">
             <label class="consent-label">
@@ -62,6 +48,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
+import CountryCurrencyFields from '../components/CountryCurrencyFields.vue'
+import { errorText } from '../utils/errors.js'
 import { apiUrl } from '../utils/session'
 
 const router = useRouter()
@@ -73,8 +61,8 @@ const ticket = sessionStorage.getItem('oauthSignupTicket')
 
 const form = reactive({
   companyName: '',
-  country: 'République Démocratique du Congo',
-  currency: 'USD',
+  country: 'CD',
+  currency: 'CDF',
   acceptedConfidentialityAgreement: false,
 })
 
@@ -113,7 +101,7 @@ const submit = async () => {
     // A new company has no subscription yet: straight to the plans.
     router.push('/billing')
   } catch (err) {
-    error.value = err.response?.data?.error || t('common.error')
+    error.value = errorText(t, err, t('common.error'))
   } finally {
     loading.value = false
   }

@@ -22,7 +22,7 @@
               <div class="prod-name">{{ prod.name }}</div>
               <small class="prod-desc">{{ prod.description || $t('restockForm.noDescription') }}</small>
             </td>
-            <td>{{ Number(prod.selling_price || 0).toLocaleString() }} {{ prod.currency }}</td>
+            <td>{{ formatMoney(prod.purchase_price, prod.currency, locale) }}</td>
             <td>
               <input 
                 type="number" 
@@ -53,8 +53,12 @@
 import { ref, onMounted } from 'vue';
 import axios from 'axios';
 import { useI18n } from 'vue-i18n';
+import { formatMoney } from '../utils/money.js';
+import { requestKeys } from '../utils/requestKeys.js';
+import { errorText } from '../utils/errors.js';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const keys = requestKeys();
 const products = ref([]);
 const orderQtys = ref({});
 const loading = ref(false);
@@ -96,15 +100,16 @@ const submitRestock = async () => {
     const token = localStorage.getItem('token');
     await axios.post(`${import.meta.env.VITE_API_URL}/resellers/restock-request`, 
       { items },
-      { headers: { Authorization: `Bearer ${token}` } }
+      { headers: { Authorization: `Bearer ${token}`, 'X-Idempotency-Key': keys.for(items) } }
     );
+    keys.done();
     
     alert(t('restockForm.successMessage'));
     orderQtys.value = {}; 
     emit('submitted');
   } catch (err) { 
     console.error(err);
-    alert(t('restockForm.errorGeneric')); 
+    alert(errorText(t, err, t('restockForm.errorGeneric'))); 
   } finally {
     isSubmitting.value = false;
   }

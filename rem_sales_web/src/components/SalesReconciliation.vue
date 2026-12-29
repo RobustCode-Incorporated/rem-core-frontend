@@ -74,7 +74,7 @@
             <td class="text-left font-bold">{{ formatMoney(sale.original_amount ?? sale.total_amount, sale.currency, locale) }}</td>
             <td>
               <span :class="['badge', sale.status.toLowerCase()]">
-                {{ sale.status }}
+                {{ te(`sales.status.${sale.status}`) ? $t(`sales.status.${sale.status}`) : sale.status }}
               </span>
               <span v-if="creditBadge(sale)" class="badge credited">{{ $t(creditBadge(sale)) }}</span>
             </td>
@@ -164,10 +164,11 @@ import CreditNoteRegister from './CreditNoteRegister.vue'
 import SalesViewSwitch from './SalesViewSwitch.vue'
 import { creditBadge } from '../utils/creditNotes.js'
 import { formatMoney } from '../utils/money.js'
+import { errorText } from '../utils/errors.js'
 import { useI18n } from 'vue-i18n'
 
 defineEmits(['open-settings'])
-const { t, locale } = useI18n()
+const { t, locale, te } = useI18n()
 
 // ⚡ Définition des propriétés d'injection pour le filtrage par contexte d'onglet
 const props = defineProps({
@@ -251,22 +252,22 @@ const handleCollectPayment = async (id) => {
     await salesStore.collectPayment(id)
     await invoiceRef.value?.reload()
     await fetchPaginatingSales() // Synchronisation asynchrone du tableau global
-    alert("Succès : Le paiement a été enregistré et les stocks ont été mis à jour.")
+    alert(t('sales.collectDone'))
   } catch (error) {
-    alert("Une erreur est survenue lors de la tentative d'encaissement de la facture.")
+    alert(errorText(t, error, t('sales.collectError')))
   }
 }
 
 // 🔴 FONCTION D'ANNULATION DU DOCUMENT DE VENTE
 const handleCancelInvoice = async (id) => {
-  if (confirm("Attention : Êtes-vous sûr de vouloir annuler ce document commercial ? Les stocks correspondants seront recalculés.")) {
+  if (confirm(t('sales.cancelConfirm'))) {
     try {
       await salesStore.cancelInvoice(id)
       await invoiceRef.value?.reload()
       await fetchPaginatingSales() // Synchronisation asynchrone du tableau global
-      alert("Le document a été annulé avec succès.")
+      alert(t('sales.cancelDone'))
     } catch (error) {
-      alert("Une erreur est survenue lors de l'annulation du document.")
+      alert(errorText(t, error, t('sales.cancelError')))
     }
   }
 }

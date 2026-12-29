@@ -1,5 +1,15 @@
 {
   "rewrites": [
+    {
+      "source": "/api/:path*",
+      "has": [{ "type": "host", "value": ".*\\.vercel\\.app" }],
+      "missing": [
+        { "type": "host", "value": "rem-core-frontend\\.vercel\\.app" },
+        { "type": "host", "value": "rem-core-frontend-robust-codes-projects\\.vercel\\.app" },
+        { "type": "host", "value": "rem-core-frontend-git-main-robust-codes-projects\\.vercel\\.app" }
+      ],
+      "destination": "/api/preview-proxy?__path=:path*"
+    },
     { "source": "/api/:path*", "destination": "https://rem-core-backend.vercel.app/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
