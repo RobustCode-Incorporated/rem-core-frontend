@@ -95,7 +95,12 @@
 
     <main class="content-area">
       <section class="content-body">
-        <component :is="activeComponent" v-if="activeComponent" />
+        <div v-if="activation" class="activation-panel" role="status">
+          <h2>{{ $t(activation === 'waiting' ? 'activation.waitingTitle' : 'activation.lateTitle') }}</h2>
+          <p>{{ $t(activation === 'waiting' ? 'activation.waitingText' : 'activation.lateText') }}</p>
+          <button v-if="activation === 'late'" type="button" class="activation-retry" @click="loadCompany">{{ $t('activation.retry') }}</button>
+        </div>
+        <component :is="activeComponent" v-else-if="activeComponent" @open-settings="currentTab = 'settings'" />
         <div v-else class="error-component">Erreur : Impossible de charger ce module.</div>
       </section>
     </main>
@@ -103,11 +108,12 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { setLocale } from '../i18n.js'
 import axios from 'axios'
+import { hasAccess, storeAccess } from '../utils/subscription.js'
 import SalesReconciliation from '../components/SalesReconciliation.vue'
 import InventoryAlerts from '../components/InventoryAlerts.vue'
 import ProductForm from '../components/ProductForm.vue'
@@ -154,41 +160,48 @@ const formattedTargetPlan = computed(() => {
   return targetPlan.value.charAt(0).toUpperCase() + targetPlan.value.slice(1)
 })
 
-onMounted(async () => {
-  const companyId = localStorage.getItem('companyId')
-  const token = localStorage.getItem('token')
+// Back from Stripe (?status=success): the payment opens the access through Stripe's
+// webhook, usually within seconds. 'waiting', then 'late' if it takes longer.
+const activation = ref(route.query.status === 'success' ? 'waiting' : null)
+const ACTIVATION_TRIES = 20
+const ACTIVATION_DELAY_MS = 2000
+let left = false
+onBeforeUnmount(() => { left = true })
+
+async function fetchCompany() {
   const apiUrl = import.meta.env.VITE_API_URL || '/api'
+  const response = await axios.get(`${apiUrl}/auth/companies/${localStorage.getItem('companyId')}`, {
+    headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+  })
+  return response.data.company || response.data
+}
 
-  if (route.query.status === 'success') {
-    const chosenPlan = route.query.chosen_plan || 'entrée'
-    targetPlan.value = chosenPlan
-    
-    localStorage.setItem('plan_type', 'pro') 
-    localStorage.setItem('chosen_plan', chosenPlan)
-    localStorage.setItem('is_premium', 'true')
-    
-    await nextTick()
-    router.replace({ query: {} })
+async function waitForActivation() {
+  activation.value = 'waiting'
+  for (let i = 0; i < ACTIVATION_TRIES && !left; i++) {
+    const company = await fetchCompany().catch(() => null)
+    if (hasAccess(company)) {
+      storeAccess(company)
+      activation.value = null
+      router.replace({ query: {} })
+      return
+    }
+    await new Promise((resolve) => setTimeout(resolve, ACTIVATION_DELAY_MS))
   }
+  activation.value = 'late'
+}
 
-  if (route.query.finance === 'credits_exhausted') {
-    creditsExhausted.value = true
-    router.replace({ query: {} })
-  }
-  if (token) loadFinanceCredits(apiUrl, token)
+const loadCompany = async () => {
+  if (activation.value) await waitForActivation()
+  if (activation.value || left) return
 
-  if (companyId && token) {
+  if (localStorage.getItem('companyId') && localStorage.getItem('token')) {
     try {
-      const response = await axios.get(`${apiUrl}/auth/companies/${companyId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      
-      const company = response.data.company || response.data
+      const company = await fetchCompany()
 
-      // FlexPaie has no automatic renewal: once the paid period (or trial) is over,
-      // the server turns is_premium off and the subscription page takes over.
-      if (company.billing_provider === 'flexpaie' && company.is_premium === false && company.plan_type !== 'unlimited') {
-        localStorage.setItem('is_premium', 'false')
+      // Subscription, paid period or trial over: the subscription page takes over.
+      if (!hasAccess(company)) {
+        storeAccess(company)
         router.push('/billing')
         return
       }
@@ -216,6 +229,14 @@ onMounted(async () => {
       daysRemaining.value = 30
     }
   }
+}
+onMounted(() => {
+  if (route.query.finance === 'credits_exhausted') {
+    creditsExhausted.value = true
+    router.replace({ query: {} })
+  }
+  if (localStorage.getItem('token')) loadFinanceCredits()
+  loadCompany()
 })
 
 // REM Finance (foa.robust-code.com): the backend signs a one-minute link that
@@ -240,13 +261,14 @@ const openFinance = async () => {
   }
 }
 
-// REM Finance credits: shown next to the button only for metered (DRC) companies.
+// REM Finance credits: shown next to the button only for metered companies (DRC, euros).
 const financeCredits = ref(null)
 const creditsExhausted = ref(false)
-async function loadFinanceCredits(apiUrl, token) {
+async function loadFinanceCredits() {
+  const apiUrl = import.meta.env.VITE_API_URL || '/api'
   try {
     const response = await axios.get(`${apiUrl}/billing/finance-credits`, {
-      headers: { Authorization: `Bearer ${token}` }
+      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
     })
     financeCredits.value = response.data?.metered ? { balance: response.data.balance } : null
   } catch (error) {
@@ -490,4 +512,8 @@ const logoutAndCloseMenu = () => {
 .credits-recharge-btn { background: #fffa00; color: #000; font-weight: bold; text-decoration: none; padding: 10px 18px; border-radius: 20px; font-size: 0.9rem; white-space: nowrap; }
 .credits-recharge-btn:hover { background: #fff; }
 .credits-dismiss-btn { background: transparent; color: #fff; border: 1px solid #555; padding: 9px 14px; border-radius: 20px; font-size: 0.8rem; cursor: pointer; }
+.activation-panel { max-width: 520px; margin: 60px auto; text-align: center; }
+.activation-panel h2 { font-size: 1.2rem; margin-bottom: 10px; }
+.activation-panel p { color: #555; line-height: 1.5; }
+.activation-retry { margin-top: 20px; background: #000; color: #fff; border: none; border-radius: 20px; padding: 10px 22px; cursor: pointer; }
 </style>

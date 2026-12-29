@@ -10,19 +10,30 @@
       <span class="error-icon">⚠️</span> {{ errorMessage }}
     </div>
 
-    <div class="provider-switch" role="tablist">
-      <button type="button" :class="['provider-btn', { active: provider === 'flexpaie' }]" @click="provider = 'flexpaie'">
-        {{ $t('billing.methodFlexpaie') }}
-      </button>
-      <button type="button" :class="['provider-btn', { active: provider === 'stripe' }]" @click="provider = 'stripe'">
-        {{ $t('billing.methodStripe') }}
+    <div v-if="canSubscribe || showFinanceTab" class="provider-switch" role="tablist">
+      <template v-if="canSubscribe">
+        <button type="button" :class="['provider-btn', { active: provider === 'flexpaie' }]" @click="provider = 'flexpaie'">
+          {{ $t('billing.methodFlexpaie') }}
+        </button>
+        <button type="button" :class="['provider-btn', { active: provider === 'stripe' }]" @click="provider = 'stripe'">
+          {{ $t('billing.methodStripe') }}
+        </button>
+      </template>
+      <button v-else type="button" :class="['provider-btn', { active: provider !== 'finance' }]" @click="provider = 'stripe'">
+        {{ $t('billing.tabSubscription') }}
       </button>
       <button v-if="showFinanceTab" type="button" :class="['provider-btn', { active: provider === 'finance' }]" @click="provider = 'finance'">
         {{ $t('credits.tab') }}
       </button>
     </div>
 
-    <template v-if="provider === 'stripe'">
+    <!-- Rien à souscrire ici, mais les jetons restent accessibles dans leur onglet. -->
+    <div v-if="!canSubscribe && provider !== 'finance'" class="access-notice" role="status">
+      <p>{{ $t(isAdmin ? 'billing.alreadySubscribed' : 'billing.adminOnly') }}</p>
+      <router-link v-if="stripeActive" :to="homePath" class="notice-link">{{ $t('billing.backToDashboard') }}</router-link>
+    </div>
+
+    <template v-else-if="provider === 'stripe'">
     <div class="billing-mode-selector">
       <button 
         type="button" 
@@ -214,14 +225,14 @@
       </template>
     </section>
 
-    <!-- REM Finance : jetons prépayés, comptés uniquement pour les entreprises en RDC. -->
+    <!-- REM Finance : jetons prépayés. FlexPaie en RDC, carte (Stripe) pour les entreprises en euros. -->
     <section v-else-if="provider === 'finance'" class="flex-section credits-section">
       <p v-if="credits && !credits.metered" class="flex-intro">{{ $t('credits.included') }}</p>
       <p v-else-if="creditsError" class="flex-disabled">{{ creditsError }}</p>
       <div v-else-if="!credits" class="flex-status waiting"><span class="loader"></span></div>
 
       <template v-else>
-        <p class="flex-intro">{{ $t('credits.intro') }}</p>
+        <p class="flex-intro">{{ $t(payByCard ? 'credits.introCard' : 'credits.intro') }}</p>
 
         <div class="credit-balance">
           <span class="credit-balance-label">{{ $t('credits.balance') }}</span>
@@ -235,12 +246,13 @@
         <div v-if="creditStatus" :class="['flex-status', creditStatus.kind]">
           <span v-if="creditStatus.kind === 'waiting'" class="loader"></span>
           {{ creditStatus.text }}
+          <button v-if="creditStatus.order" type="button" class="status-retry" @click="waitForCardPayment(creditStatus.order)">{{ $t('activation.retry') }}</button>
         </div>
 
-        <p v-if="!credits.paymentEnabled" class="flex-disabled">{{ $t('billing.flexNotEnabled') }}</p>
+        <p v-if="!credits.paymentEnabled" class="flex-disabled">{{ $t(payByCard ? 'credits.cardUnavailable' : 'billing.flexNotEnabled') }}</p>
         <p v-else-if="!credits.canPurchase" class="flex-disabled">{{ $t('credits.adminOnly') }}</p>
 
-        <div class="plans-grid credit-packs">
+        <div v-if="credits.packs.length" class="plans-grid credit-packs">
           <button
             v-for="pack in credits.packs"
             :key="pack.id"
@@ -263,7 +275,7 @@
         </div>
 
         <div v-if="canBuyCredits && selectedPack" class="flex-form">
-          <div class="flex-row">
+          <div v-if="!payByCard" class="flex-row">
             <label>
               {{ $t('billing.currency') }}
               <select v-model="creditCurrency">
@@ -272,7 +284,7 @@
             </label>
           </div>
 
-          <div class="method-row">
+          <div v-if="!payByCard" class="method-row">
             <span class="method-label">{{ $t('billing.payWith') }}</span>
             <label :class="['method-option', { active: creditMethod === 'mobile' }]">
               <input v-model="creditMethod" type="radio" value="mobile" /> {{ $t('billing.mobile') }}
@@ -282,7 +294,7 @@
             </label>
           </div>
 
-          <label v-if="creditMethod === 'mobile'" class="phone-field">
+          <label v-if="creditByPhone" class="phone-field">
             {{ $t('billing.phoneLabel') }}
             <input v-model="creditPhone" type="tel" inputmode="tel" :placeholder="$t('billing.phonePlaceholder')" />
           </label>
@@ -291,8 +303,9 @@
             <span>{{ $t('billing.total') }}</span>
             <strong>{{ formatMoney(packAmount(selectedPack, creditCurrency), creditCurrency) }}</strong>
           </div>
+          <p v-if="payByCard" class="credit-note card-note">{{ $t('credits.cardNote') }}</p>
 
-          <button type="button" class="btn-plan featured-btn" :disabled="creditBusy || (creditMethod === 'mobile' && !creditPhone)" @click="buyCredits">
+          <button type="button" class="btn-plan featured-btn" :disabled="creditBusy || (creditByPhone && !creditPhone)" @click="buyCredits">
             <span v-if="creditBusy" class="loader loader-dark"></span>
             <span v-else>{{ $t('credits.buy', { credits: $t('credits.count', selectedPack.credits), amount: formatMoney(packAmount(selectedPack, creditCurrency), creditCurrency) }) }}</span>
           </button>
@@ -329,6 +342,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { apiUrl } from '../utils/session'
+import { hasAccess, storeAccess } from '../utils/subscription.js'
 
 const { t, locale } = useI18n()
 
@@ -338,6 +352,16 @@ const PLAN_IDS = {
   STANDARD: 'price_1UEEWCJIC2dbGq3puVWcPNbT',
   PRO: 'price_1UEEUbJIC2dbGq3p5cpzerQR'
 }
+
+const CHECKOUT_ERRORS = {
+  ALREADY_SUBSCRIBED: 'billing.alreadySubscribed',
+  ACTIVATION_PENDING: 'billing.activationPending',
+  ADMIN_ONLY: 'billing.adminOnly'
+}
+
+// Only the administrator pays (checked by the server too).
+const isAdmin = localStorage.getItem('userRole') === 'ADMIN'
+const homePath = localStorage.getItem('userRole') === 'STAFF' ? '/reseller-dashboard' : '/dashboard'
 
 const activeLoadingId = ref(null)
 const errorMessage = ref('')
@@ -369,7 +393,8 @@ const handleSubscription = async (priceId) => {
       throw new Error("L'API de paiement n'a renvoyé aucune URL valide.")
     }
   } catch (err) {
-    errorMessage.value = err.response?.data?.error || t('billing.stripeError')
+    const known = CHECKOUT_ERRORS[err.response?.data?.code]
+    errorMessage.value = known ? t(known) : err.response?.data?.error || t('billing.stripeError')
     activeLoadingId.value = null
   }
 }
@@ -390,6 +415,10 @@ const phone = ref('')
 const flexBusy = ref(false)
 const flexStatus = ref(null)
 
+// A running card subscription renews by itself: nothing to buy here.
+const stripeActive = computed(() => overview.value?.company?.billing_provider === 'stripe' && hasAccess(overview.value.company))
+// Subscribing is for the administrator of a company without a running card subscription.
+const canSubscribe = computed(() => isAdmin && !stripeActive.value)
 const flexEnabled = computed(() => Boolean(overview.value?.flexpaie?.enabled))
 const currencies = computed(() => Object.keys(overview.value?.flexpaie?.prices || {}))
 const priceTable = computed(() => overview.value?.flexpaie?.prices?.[flexCurrency.value] || {})
@@ -417,7 +446,8 @@ function durationLabel(m) {
 
 const formatDate = (value) => new Date(value).toLocaleDateString(locale.value === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
 function formatMoney(amount, currency) {
-  if (amount === undefined || amount === null) return '—'
+  if (amount === undefined || amount === null) return ''
+  if (currency === 'EUR') return new Intl.NumberFormat(locale.value === 'en' ? 'en-IE' : 'fr-BE', { style: 'currency', currency: 'EUR' }).format(amount)
   return currency === 'CDF'
     ? `${Math.round(amount).toLocaleString('fr-FR')} FC`
     : `$${Number(amount).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
@@ -436,18 +466,13 @@ async function loadOverview() {
     const res = await axios.get(`${apiBase}/billing/overview`, authHeaders())
     overview.value = res.data
     const c = res.data.company || {}
+    if (hasAccess(c)) storeAccess(c)
     if (c.billing_provider === 'flexpaie' || DRC.test(c.country || '')) provider.value = 'flexpaie'
     if (c.currency === 'CDF' && currencies.value.includes('CDF')) flexCurrency.value = 'CDF'
     if (!currencies.value.includes(flexCurrency.value) && currencies.value.length) flexCurrency.value = currencies.value[0]
   } catch (err) {
     console.error('Aperçu abonnement indisponible', err)
   }
-}
-
-function unlockDashboard(company) {
-  localStorage.setItem('is_premium', company?.is_premium ? 'true' : 'false')
-  if (company?.plan_type) localStorage.setItem('plan_type', company.plan_type)
-  if (company?.chosen_plan) localStorage.setItem('chosen_plan', company.chosen_plan)
 }
 
 // Polls a FlexPaie payment every 4 s (up to 45 tries). The same route serves the
@@ -471,7 +496,7 @@ async function pollPayment(reference, attempt = 0, product = 'subscription') {
         setStatus({ kind: 'success', text: t('credits.paid', { credits: t('credits.count', Math.max(after - before, 0)), balance: t('credits.count', after) }) })
         return
       }
-      unlockDashboard(company)
+      storeAccess(company)
       setStatus({ kind: 'success', text: t('billing.paid', { date: formatDate(company.paid_until) }) })
       setTimeout(() => router.push('/dashboard'), 2500)
       return
@@ -519,7 +544,7 @@ async function startTrial() {
   errorMessage.value = ''
   try {
     const res = await axios.post(`${apiBase}/billing/flexpaie/trial`, { plan: selectedPlan.value }, authHeaders())
-    unlockDashboard(res.data.company)
+    storeAccess(res.data.company)
     router.push('/dashboard')
   } catch (err) {
     errorMessage.value = err.response?.data?.error || t('billing.flexError')
@@ -540,16 +565,21 @@ const creditStatus = ref(null)
 
 const showFinanceTab = computed(() => Boolean(credits.value?.metered) || financeRequested.value)
 const canBuyCredits = computed(() => Boolean(credits.value?.canPurchase && credits.value?.paymentEnabled))
-// Both prices on every pack; francs first for a company that keeps its books in CDF.
-const creditCurrencies = computed(() => (credits.value?.currency === 'CDF' ? ['CDF', 'USD'] : ['USD', 'CDF']))
+// Euro companies pay by card on Stripe's page; the DRC pays with FlexPaie.
+const payByCard = computed(() => credits.value?.paymentProvider === 'stripe')
+const creditByPhone = computed(() => !payByCard.value && creditMethod.value === 'mobile')
+// DRC: both prices on every pack; francs first for a company that keeps its books in CDF.
+const creditCurrencies = computed(() => (payByCard.value ? ['EUR'] : credits.value?.currency === 'CDF' ? ['CDF', 'USD'] : ['USD', 'CDF']))
 const selectedPack = computed(() => credits.value?.packs?.find((p) => p.id === creditPack.value) || null)
-const packAmount = (pack, currency) => (currency === 'CDF' ? pack.cdf : pack.usd)
+const packAmount = (pack, currency) => pack[currency.toLowerCase()]
 
 async function loadCredits() {
   try {
     const res = await axios.get(`${apiBase}/billing/finance-credits`, authHeaders())
     credits.value = res.data
     creditsError.value = ''
+    if (!creditCurrencies.value.includes(creditCurrency.value)) creditCurrency.value = creditCurrencies.value[0]
+    if (!selectedPack.value) creditPack.value = res.data.packs[0]?.id || ''
   } catch (err) {
     console.error('Jetons REM Finance indisponibles', err)
     creditsError.value = err.response?.data?.error || t('credits.loadError')
@@ -563,7 +593,9 @@ async function buyCredits() {
   try {
     const res = await axios.post(
       `${apiBase}/billing/finance-credits/checkout`,
-      { pack: creditPack.value, currency: creditCurrency.value, method: creditMethod.value, phone: creditPhone.value },
+      payByCard.value
+        ? { pack: creditPack.value }
+        : { pack: creditPack.value, currency: creditCurrency.value, method: creditMethod.value, phone: creditPhone.value },
       authHeaders(),
     )
     if (res.data.method === 'card' && res.data.url) {
@@ -573,9 +605,54 @@ async function buyCredits() {
     creditStatus.value = { kind: 'waiting', text: t('billing.waitingPhone', { phone: creditPhone.value }) }
     pollPayment(res.data.reference, 0, 'finance_credits')
   } catch (err) {
-    creditStatus.value = { kind: 'error', text: err.response?.data?.error || t('billing.flexError') }
+    const known = CREDIT_ERRORS[err.response?.data?.code]
+    creditStatus.value = {
+      kind: 'error',
+      text: known ? t(known) : err.response?.data?.error || t(payByCard.value ? 'credits.cardError' : 'billing.flexError'),
+    }
     creditBusy.value = false
   }
+}
+const CREDIT_ERRORS = { CARD_NOT_AVAILABLE: 'credits.cardUnavailable', CARD_ERROR: 'credits.cardError' }
+
+// Back from Stripe's page. Coming back proves nothing: the server credits the pack when
+// Stripe's webhook confirms the payment, and this page only waits for it.
+const CARD_TRIES = 30
+const CARD_DELAY_MS = 2000
+async function waitForCardPayment(order, attempt = 0) {
+  clearTimeout(pollTimer)
+  creditBusy.value = true
+  creditStatus.value = { kind: 'waiting', text: t('credits.cardWaiting') }
+  let result = null
+  try {
+    result = (await axios.get(`${apiBase}/billing/finance-credits/orders/${encodeURIComponent(order)}`, authHeaders())).data
+  } catch (err) {
+    if (err.response?.status === 404) {
+      creditBusy.value = false
+      creditStatus.value = null
+      return
+    }
+    console.error('Commande de jetons illisible', err)
+  }
+  if (result && result.status !== 'pending') {
+    creditBusy.value = false
+    if (result.status === 'paid') {
+      await loadCredits()
+      creditStatus.value = {
+        kind: 'success',
+        text: t('credits.paid', { credits: t('credits.count', result.credits), balance: t('credits.count', credits.value?.balance ?? 0) }),
+      }
+    } else {
+      creditStatus.value = { kind: 'error', text: t(['failed', 'expired'].includes(result.status) ? 'billing.failed' : 'credits.cardReview') }
+    }
+    return
+  }
+  if (attempt + 1 >= CARD_TRIES) {
+    creditBusy.value = false
+    creditStatus.value = { kind: 'info', text: t('credits.cardLate'), order }
+    return
+  }
+  pollTimer = setTimeout(() => waitForCardPayment(order, attempt + 1), CARD_DELAY_MS)
 }
 
 onMounted(async () => {
@@ -602,6 +679,9 @@ onMounted(async () => {
     }
     pollPayment(ref_, 0, forCredits ? 'finance_credits' : 'subscription')
   }
+  // Back from Stripe for a pack: ?tab=finance&card=success|cancelled&order=…
+  if (query.card === 'success' && typeof query.order === 'string') waitForCardPayment(query.order)
+  else if (query.card === 'cancelled') creditStatus.value = { kind: 'info', text: t('credits.cardCancelled') }
   if (Object.keys(query).length) router.replace({ query: {} })
 })
 onBeforeUnmount(() => clearTimeout(pollTimer))
@@ -720,6 +800,9 @@ onBeforeUnmount(() => clearTimeout(pollTimer))
 .credit-balance-expiry { color: #a0a0a0; font-size: 0.9rem; }
 .credit-note { color: #888; font-size: 0.85rem; margin: 0 0 18px; max-width: 640px; line-height: 1.45; }
 .credit-pack { max-width: 230px; padding: 30px 20px 22px; }
+.card-note { margin: 0; }
+.flex-form .total-row:first-child { border-top: none; padding-top: 0; }
+.status-retry { background: #fff; color: #000; border: none; border-radius: 20px; padding: 8px 16px; font-family: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .credit-pack .plan-header { margin-bottom: 14px; }
 .credit-pack .plan-header h3 { font-size: 1.25rem; }
 .credit-pack .plan-desc { color: #d1d1d1; font-size: 1rem; font-weight: 600; }
@@ -943,4 +1026,6 @@ onBeforeUnmount(() => clearTimeout(pollTimer))
     font-size: 2.8rem;
   }
 }
+.access-notice { max-width: 620px; margin: 30px auto; padding: 24px; text-align: center; line-height: 1.5; background: #fff; color: #111; border: 1px solid #ddd; border-radius: 12px; }
+.notice-link { display: inline-block; margin-top: 14px; color: #000; text-decoration: underline; }
 </style>

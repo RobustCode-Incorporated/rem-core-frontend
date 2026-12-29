@@ -22,6 +22,10 @@
             <label>{{ $t('quickSale.addressLabel') }}</label>
             <textarea v-model="clientForm.address" :placeholder="$t('quickSale.addressPlaceholder')"></textarea>
           </div>
+          <div class="form-group">
+            <label>{{ $t('quickSale.taxIdLabel') }}</label>
+            <input v-model="clientForm.tax_id" type="text" maxlength="40" :placeholder="$t('quickSale.taxIdPlaceholder')" />
+          </div>
         </div>
       </div>
 
@@ -103,8 +107,9 @@
 import { ref, computed, onMounted } from 'vue';
 import axios from 'axios';
 import { useI18n } from 'vue-i18n';
+import { formatMoney } from '../utils/money.js';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const resellerStock = ref([]);
 const loadingStock = ref(true);
 const stockError = ref('');
@@ -115,7 +120,8 @@ const clientForm = ref({
   name: '',
   phone: '',
   email: '',
-  address: ''
+  address: '',
+  tax_id: ''
 });
 
 const headers = { Authorization: `Bearer ${localStorage.getItem('token')}` };
@@ -198,16 +204,16 @@ const processCheckout = async () => {
     };
 
     // 1. Soumission de la vente au serveur REM Core
-    await axios.post(`${import.meta.env.VITE_API_URL}/sales/retail-checkout`, payload, { headers });
+    const { data: sale } = await axios.post(`${import.meta.env.VITE_API_URL}/sales/retail-checkout`, payload, { headers });
     
     // ⚡ 2. Déclenchement immédiat de l'événement pour recalculer le Dashboard Stats
     window.dispatchEvent(new CustomEvent('sales-updated'));
     
-    alert(t('quickSale.successMessage'));
+    alert(t('quickSale.successMessage') + '\n' + t('quickSale.totalCharged', { amount: formatMoney(sale.totalAmount, sale.currency, locale.value) }));
     
     // Reset Form & Cart
     cart.value = [];
-    clientForm.value = { name: '', phone: '', email: '', address: '' };
+    clientForm.value = { name: '', phone: '', email: '', address: '', tax_id: '' };
     
     // Refresh local stock updated values from DB
     await fetchResellerInventory();
