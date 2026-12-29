@@ -678,13 +678,30 @@
     "recharge": "Top up my credits",
     "dismiss": "Close",
     "introCard": "REM Finance is pay-as-you-go, with prepaid credits. Buy a pack by card in a single payment: it is not a subscription. Each REM Finance action uses a few credits.",
-    "cardNote": "VAT included. One-time, secure payment on Stripe's page.",
+    "cardNote": "One secure payment on Stripe's page. The invoice is available here as soon as it is confirmed.",
     "cardUnavailable": "Buying credits by card is not open yet. Please contact us.",
     "cardWaiting": "We are waiting for Stripe's confirmation. This takes a few seconds.",
     "cardLate": "The confirmation is taking longer than expected. Do not pay a second time: your credits will be added as soon as it arrives.",
     "cardCancelled": "Payment cancelled. You have not been charged.",
     "cardReview": "This payment needs a check on our side. Contact us, and do not pay a second time.",
-    "cardError": "The payment page cannot be opened right now. Try again in a moment."
+    "cardError": "The payment page cannot be opened right now. Try again in a moment.",
+    "taxIncluded": "{rate} VAT included.",
+    "taxNone": "No VAT charged: {mention}.",
+    "identity": {
+      "title": "Complete your company's legal identity",
+      "text": "It is printed on the invoice for your credits. Missing: {fields}.",
+      "open": "Complete the legal identity",
+      "back": "Back to credits"
+    },
+    "invoices": {
+      "title": "Your credit invoices",
+      "empty": "No invoice yet.",
+      "loadError": "Your invoices could not be loaded.",
+      "invoice": "Invoice {number}",
+      "note": "Credit note {number}",
+      "print": "Print",
+      "download": "Download PDF"
+    }
   },
   "companyLegal": {
     "title": "Legal identity and VAT",

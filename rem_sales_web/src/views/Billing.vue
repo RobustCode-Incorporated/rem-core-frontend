@@ -251,6 +251,12 @@
 
         <p v-if="!credits.paymentEnabled" class="flex-disabled">{{ $t(payByCard ? 'credits.cardUnavailable' : 'billing.flexNotEnabled') }}</p>
         <p v-else-if="!credits.canPurchase" class="flex-disabled">{{ $t('credits.adminOnly') }}</p>
+        <!-- The invoice carries the customer's legal identity: asked for before paying. -->
+        <div v-else-if="missingIdentity.length" class="identity-notice" role="status">
+          <strong>{{ $t('credits.identity.title') }}</strong>
+          <p>{{ $t('credits.identity.text', { fields: missingIdentity.map((f) => $t(`companyLegal.fields.${f}`)).join(', ') }) }}</p>
+          <button type="button" class="status-retry" @click="identityOpen = true">{{ $t('credits.identity.open') }}</button>
+        </div>
 
         <div v-if="credits.packs.length" class="plans-grid credit-packs">
           <button
@@ -303,13 +309,15 @@
             <span>{{ $t('billing.total') }}</span>
             <strong>{{ formatMoney(packAmount(selectedPack, creditCurrency), creditCurrency) }}</strong>
           </div>
-          <p v-if="payByCard" class="credit-note card-note">{{ $t('credits.cardNote') }}</p>
+          <p v-if="payByCard" class="credit-note card-note">{{ taxNote }} {{ $t('credits.cardNote') }}</p>
 
           <button type="button" class="btn-plan featured-btn" :disabled="creditBusy || (creditByPhone && !creditPhone)" @click="buyCredits">
             <span v-if="creditBusy" class="loader loader-dark"></span>
             <span v-else>{{ $t('credits.buy', { credits: $t('credits.count', selectedPack.credits), amount: formatMoney(packAmount(selectedPack, creditCurrency), creditCurrency) }) }}</span>
           </button>
         </div>
+
+        <CreditInvoices v-if="payByCard && isAdmin" ref="creditInvoices" />
 
         <div class="credit-costs">
           <h4>{{ $t('credits.costsTitle') }}</h4>
@@ -333,6 +341,14 @@
         </div>
       </template>
     </section>
+
+    <!-- The same form as in the settings, which are out of reach without a REM subscription. -->
+    <div v-if="identityOpen" class="identity-overlay" @click.self="closeIdentity">
+      <div class="identity-modal" role="dialog" aria-modal="true">
+        <button type="button" class="identity-close" @click="closeIdentity">{{ $t('credits.identity.back') }}</button>
+        <CompanyLegalSettings />
+      </div>
+    </div>
   </div>
 </template>
 
@@ -343,6 +359,9 @@ import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { apiUrl } from '../utils/session'
 import { hasAccess, storeAccess } from '../utils/subscription.js'
+import { formatRate } from '../utils/money.js'
+import CompanyLegalSettings from '../components/CompanyLegalSettings.vue'
+import CreditInvoices from '../components/CreditInvoices.vue'
 
 const { t, locale } = useI18n()
 
@@ -564,7 +583,20 @@ const creditBusy = ref(false)
 const creditStatus = ref(null)
 
 const showFinanceTab = computed(() => Boolean(credits.value?.metered) || financeRequested.value)
-const canBuyCredits = computed(() => Boolean(credits.value?.canPurchase && credits.value?.paymentEnabled))
+const canBuyCredits = computed(() => Boolean(credits.value?.canPurchase && credits.value?.paymentEnabled && !missingIdentity.value.length))
+const missingIdentity = computed(() => credits.value?.missingIdentity || [])
+const identityOpen = ref(false)
+const closeIdentity = () => {
+  identityOpen.value = false
+  loadCredits()
+}
+const creditInvoices = ref(null)
+// VAT as it will be on the invoice: never announced when none is charged.
+const taxNote = computed(() => {
+  const tax = credits.value?.tax
+  if (!tax) return ''
+  return tax.regime === 'vat' ? t('credits.taxIncluded', { rate: formatRate(tax.rate, locale.value) }) : t('credits.taxNone', { mention: tax.mention.replace(/\.$/, '') })
+})
 // Euro companies pay by card on Stripe's page; the DRC pays with FlexPaie.
 const payByCard = computed(() => credits.value?.paymentProvider === 'stripe')
 const creditByPhone = computed(() => !payByCard.value && creditMethod.value === 'mobile')
@@ -605,6 +637,12 @@ async function buyCredits() {
     creditStatus.value = { kind: 'waiting', text: t('billing.waitingPhone', { phone: creditPhone.value }) }
     pollPayment(res.data.reference, 0, 'finance_credits')
   } catch (err) {
+    // The identity was changed elsewhere since this page was loaded: show what is missing.
+    if (err.response?.data?.code === 'IDENTITY_INCOMPLETE') {
+      creditBusy.value = false
+      await loadCredits()
+      return
+    }
     const known = CREDIT_ERRORS[err.response?.data?.code]
     creditStatus.value = {
       kind: 'error',
@@ -637,7 +675,7 @@ async function waitForCardPayment(order, attempt = 0) {
   if (result && result.status !== 'pending') {
     creditBusy.value = false
     if (result.status === 'paid') {
-      await loadCredits()
+      await Promise.all([loadCredits(), creditInvoices.value?.reload()])
       creditStatus.value = {
         kind: 'success',
         text: t('credits.paid', { credits: t('credits.count', result.credits), balance: t('credits.count', credits.value?.balance ?? 0) }),
@@ -803,6 +841,11 @@ onBeforeUnmount(() => clearTimeout(pollTimer))
 .card-note { margin: 0; }
 .flex-form .total-row:first-child { border-top: none; padding-top: 0; }
 .status-retry { background: #fff; color: #000; border: none; border-radius: 20px; padding: 8px 16px; font-family: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.identity-notice { max-width: 640px; box-sizing: border-box; padding: 18px 20px; margin-bottom: 26px; border: 1px solid #fffa00; border-radius: 10px; color: #eee; text-align: left; line-height: 1.5; }
+.identity-notice p { margin: 6px 0 14px; color: #d1d1d1; font-size: 0.92rem; }
+.identity-overlay { position: fixed; inset: 0; z-index: 9999; overflow-y: auto; padding: 24px 12px; background: rgba(0, 0, 0, 0.7); }
+.identity-modal { max-width: 640px; margin: 0 auto; text-align: left; }
+.identity-close { display: block; margin: 0 0 12px auto; background: #fff; color: #000; border: none; border-radius: 20px; padding: 10px 18px; font-family: inherit; font-weight: 700; cursor: pointer; }
 .credit-pack .plan-header { margin-bottom: 14px; }
 .credit-pack .plan-header h3 { font-size: 1.25rem; }
 .credit-pack .plan-desc { color: #d1d1d1; font-size: 1rem; font-weight: 600; }

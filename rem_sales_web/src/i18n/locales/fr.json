@@ -678,13 +678,30 @@
     "recharge": "Recharger mes jetons",
     "dismiss": "Fermer",
     "introCard": "REM Finance se paie à l'usage, avec des jetons prépayés. Achetez un pack par carte, en une seule fois : ce n'est pas un abonnement. Chaque action REM Finance consomme quelques jetons.",
-    "cardNote": "TVA comprise. Paiement unique et sécurisé sur la page de Stripe.",
+    "cardNote": "Paiement unique et sécurisé sur la page de Stripe. La facture est disponible ici dès la confirmation.",
     "cardUnavailable": "L'achat de jetons par carte n'est pas encore ouvert. Contactez-nous.",
     "cardWaiting": "Nous attendons la confirmation de Stripe. Cela prend quelques secondes.",
     "cardLate": "La confirmation prend plus de temps que prévu. Ne payez pas une deuxième fois : vos jetons s'ajouteront dès la confirmation reçue.",
     "cardCancelled": "Paiement annulé. Rien n'a été débité.",
     "cardReview": "Ce paiement demande une vérification de notre part. Contactez-nous, et ne payez pas une deuxième fois.",
-    "cardError": "La page de paiement ne peut pas être ouverte pour le moment. Réessayez dans un instant."
+    "cardError": "La page de paiement ne peut pas être ouverte pour le moment. Réessayez dans un instant.",
+    "taxIncluded": "TVA de {rate} comprise.",
+    "taxNone": "Aucune TVA facturée : {mention}.",
+    "identity": {
+      "title": "Complétez l'identité légale de votre entreprise",
+      "text": "Elle figure sur la facture de vos jetons. Il manque : {fields}.",
+      "open": "Compléter l'identité légale",
+      "back": "Retour aux jetons"
+    },
+    "invoices": {
+      "title": "Vos factures de jetons",
+      "empty": "Aucune facture pour l'instant.",
+      "loadError": "Impossible de charger vos factures.",
+      "invoice": "Facture {number}",
+      "note": "Avoir {number}",
+      "print": "Imprimer",
+      "download": "Télécharger le PDF"
+    }
   },
   "companyLegal": {
     "title": "Identité légale et TVA",
