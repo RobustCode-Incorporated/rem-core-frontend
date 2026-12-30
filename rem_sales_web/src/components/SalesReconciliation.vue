@@ -156,8 +156,6 @@
 import { errorText } from '../utils/errors.js'
 import { ref, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
-import jsPDF from 'jspdf'
-import html2canvas from 'html2canvas'
 import { useSalesStore } from '../stores/sales'
 
 import InvoiceDocument from './InvoiceDocument.vue'
@@ -166,6 +164,7 @@ import CreditNoteRegister from './CreditNoteRegister.vue'
 import SalesViewSwitch from './SalesViewSwitch.vue'
 import { creditBadge } from '../utils/creditNotes.js'
 import { formatMoney } from '../utils/money.js'
+import { elementToPdf } from '../utils/pdf.js'
 import { useI18n } from 'vue-i18n'
 
 defineEmits(['open-settings'])
@@ -335,33 +334,6 @@ const printInvoice = () => {
   window.print()
 }
 
-// 📄 Génère un PDF de la facture affichée à partir du rendu HTML de la modale
-const generateInvoicePdf = async () => {
-  const element = invoiceRef.value.paper
-  const canvas = await html2canvas(element, { scale: 2, useCORS: true, backgroundColor: '#ffffff' })
-  const imgData = canvas.toDataURL('image/png')
-
-  const pdf = new jsPDF('p', 'mm', 'a4')
-  const pageWidth = pdf.internal.pageSize.getWidth()
-  const pageHeight = pdf.internal.pageSize.getHeight()
-  const imgWidth = pageWidth
-  const imgHeight = (canvas.height * imgWidth) / canvas.width
-
-  let heightLeft = imgHeight
-  let position = 0
-  pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight)
-  heightLeft -= pageHeight
-
-  while (heightLeft > 0) {
-    position = heightLeft - imgHeight
-    pdf.addPage()
-    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight)
-    heightLeft -= pageHeight
-  }
-
-  return pdf
-}
-
 // Partage la facture au format PDF : partage natif du fichier, ou repli téléchargement puis lien.
 const sharePdf = async (openLink) => {
   if (!invoiceRef.value?.paper || isGeneratingPdf.value) return
@@ -369,7 +341,7 @@ const sharePdf = async (openLink) => {
   try {
     const { invoice, money } = invoiceRef.value
     const number = invoice.invoice_number || invoice.reference
-    const pdf = await generateInvoicePdf()
+    const pdf = await elementToPdf(invoiceRef.value.paper)
     const fileName = `${number}.pdf`
     const text = t('invoice.shareText', { number, amount: money(invoice.totals.gross) })
     const subject = t('invoice.shareSubject', { issuer: invoice.issuer.name, number })

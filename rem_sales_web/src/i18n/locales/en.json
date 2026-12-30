@@ -58,7 +58,8 @@
     "alreadySubscribed": "Your company already has a running card subscription. It renews by itself: do not pay a second time. To change plan, contact us.",
     "activationPending": "Your payment is already recorded and your access is about to open. Do not pay a second time.",
     "adminOnly": "Your company's subscription is not active, or only the administrator can manage it. Please contact your company's administrator.",
-    "backToDashboard": "Back to the dashboard"
+    "backToDashboard": "Back to the dashboard",
+    "tabSubscription": "Subscription"
   },
   "activation": {
     "waitingTitle": "Your subscription is being activated",
@@ -977,6 +978,79 @@
       "default": "Sign-in failed. Please start again."
     }
   },
+  "credits": {
+    "tab": "REM Finance: credits",
+    "intro": "REM Finance is pay-as-you-go, with prepaid credits. Buy a pack with mobile money or card, in US dollars or Congolese francs: each REM Finance action uses a few credits.",
+    "costsTitle": "Cost per action",
+    "costs": {
+      "document": "Document: 2 credits",
+      "statement": "Bank statement: 5 credits",
+      "paymentOrder": "Payment order: 2 credits",
+      "closingExport": "Closing export: 5 credits",
+      "report": "Report: 10 credits"
+    },
+    "balance": "Balance",
+    "count": "no credits | {n} credit | {n} credits",
+    "expiresOn": "Valid until {date}",
+    "validityNote": "{welcome} free credits when you start. Valid for {months} months; every purchase extends the expiry of the whole balance.",
+    "included": "REM Finance is included for your company: no credits are counted.",
+    "freeForNow": "REM Finance is free for now: no credits are counted and there is nothing to buy.",
+    "kept": "Kept while REM Finance is free",
+    "bonus": "+{n} % free",
+    "packs": {
+      "decouverte": "Discovery",
+      "mini": "Mini",
+      "essentiel": "Essential",
+      "pro": "Pro",
+      "business": "Business",
+      "entreprise": "Enterprise"
+    },
+    "buy": "Buy {credits} · {amount}",
+    "adminOnly": "Only the company administrator can buy credits.",
+    "paid": "Payment confirmed: {credits} added. New balance: {balance}.",
+    "exhaustedNotice": "Your REM Finance credits have run out. Top up to keep using REM Finance.",
+    "historyTitle": "Latest activity",
+    "historyEmpty": "No activity yet.",
+    "kinds": {
+      "welcome": "Welcome credits",
+      "purchase": "Purchase",
+      "consume": "Usage",
+      "refund": "Refund",
+      "expire": "Expiry",
+      "adjust": "Adjustment",
+      "reversal": "Pack refunded"
+    },
+    "loadError": "Could not load your REM Finance credits.",
+    "exhaustedTitle": "Your REM Finance credits have run out",
+    "exhaustedText": "Top up your balance to keep using REM Finance.",
+    "recharge": "Top up my credits",
+    "dismiss": "Close",
+    "introCard": "REM Finance is pay-as-you-go, with prepaid credits. Buy a pack by card in a single payment: it is not a subscription. Each REM Finance action uses a few credits.",
+    "cardNote": "One secure payment on Stripe's page. The invoice is available here as soon as it is confirmed.",
+    "cardUnavailable": "Buying credits by card is not open yet. Please contact us.",
+    "cardWaiting": "We are waiting for Stripe's confirmation. This takes a few seconds.",
+    "cardLate": "The confirmation is taking longer than expected. Do not pay a second time: your credits will be added as soon as it arrives.",
+    "cardCancelled": "Payment cancelled. You have not been charged.",
+    "cardReview": "This payment needs a check on our side. Contact us, and do not pay a second time.",
+    "cardError": "The payment page cannot be opened right now. Try again in a moment.",
+    "taxIncluded": "{rate} VAT included.",
+    "taxNone": "No VAT charged: {mention}.",
+    "identity": {
+      "title": "Complete your company's legal identity",
+      "text": "It is printed on the invoice for your credits. Missing: {fields}.",
+      "open": "Complete the legal identity",
+      "back": "Back to credits"
+    },
+    "invoices": {
+      "title": "Your credit invoices",
+      "empty": "No invoice yet.",
+      "loadError": "Your invoices could not be loaded.",
+      "invoice": "Invoice {number}",
+      "note": "Credit note {number}",
+      "print": "Print",
+      "download": "Download PDF"
+    }
+  },
   "companyLegal": {
     "title": "Legal identity and VAT",
     "subtitle": "This information appears on the invoices you give to your customers.",
@@ -1040,5 +1114,17 @@
     "loadError": "These settings could not be loaded.",
     "saved": "Settings saved.",
     "fixErrors": "Some fields need correcting."
+  },
+  "financeLink": {
+    "title": "Link REM Finance to REM ERP",
+    "intro": "Your REM Finance credits are bought and counted in REM ERP. Link your company to continue: your REM Finance data stays in place.",
+    "company": "REM ERP company: {name}",
+    "consequence": "Members of this company in REM ERP will be able to open REM Finance, in the same company. This link is permanent.",
+    "confirm": "Link this company",
+    "adminOnly": "Only the company administrator can do this.",
+    "invalid": "This link is not valid. Start again from REM Finance.",
+    "other": "Use another account",
+    "cancel": "Cancel",
+    "error": "The link did not go through. Try again in a moment."
   }
 }
