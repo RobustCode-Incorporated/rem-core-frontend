@@ -134,8 +134,8 @@
     "inventory": "Inventory Tracking",
     "products": "Products",
     "resellers": "Resellers",
-    "globe3d": " 3D Map",
     "fiscal": "Closings and log",
+    "globe3d": " 3D Map",
     "settings": "Settings"
   },
   "login": {
