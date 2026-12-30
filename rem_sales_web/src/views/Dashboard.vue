@@ -4,8 +4,8 @@
     <div v-if="daysRemaining !== null && daysRemaining > 0" class="success-activation-banner">
       <div class="success-banner-content">
         <span>
-          🚀 <strong>Mode PRO Cadeau Actif !</strong> Il vous reste <strong>{{ daysRemaining }} jours</strong> d'essai gratuit.
-          <span class="plan-badge">Futur : {{ formattedTargetPlan }}</span>
+          🚀 <strong>{{ $t('dashboard.trialBanner', { n: daysRemaining }) }}</strong>
+          <span class="plan-badge">{{ $t('dashboard.trialPlan', { plan: formattedTargetPlan }) }}</span>
         </span>
       </div>
     </div>
@@ -14,7 +14,7 @@
     <div v-if="renewalDaysLeft !== null" class="success-activation-banner renewal-banner">
       <div class="success-banner-content">
         <span>
-          Votre accès se termine dans <strong>{{ renewalDaysLeft }} jour(s)</strong>.
+          <strong>{{ $t('dashboard.accessEnds', { n: renewalDaysLeft }) }}</strong>
           <router-link to="/billing" class="renew-link">{{ $t('billing.renewTitle') }}</router-link>
         </span>
       </div>
@@ -28,7 +28,7 @@
       </div>
 
       <button class="mobile-menu-toggle" @click="toggleMobileMenu" aria-label="Ouvrir le menu">
-        {{ isMobileMenuOpen ? 'Fermer' : 'Menu' }}
+        {{ $t(isMobileMenuOpen ? 'common.close' : 'common.menu') }}
       </button>
 
       <!-- Navigation Droite : Minimaliste restaurée -->
@@ -81,7 +81,10 @@
           <p>{{ $t(activation === 'waiting' ? 'activation.waitingText' : 'activation.lateText') }}</p>
           <button v-if="activation === 'late'" type="button" class="activation-retry" @click="loadCompany">{{ $t('activation.retry') }}</button>
         </div>
-        <component :is="activeComponent" v-else-if="activeComponent" @open-settings="currentTab = 'settings'" />
+        <template v-else-if="activeComponent">
+          <FirstSteps v-if="isAdmin && ['dashboard', 'products', 'settings'].includes(currentTab)" :tab="currentTab" @go="currentTab = $event" />
+          <component :is="activeComponent" v-bind="currentTab === 'till' ? { central: true } : {}" @open-settings="currentTab = 'settings'" @open-products="currentTab = 'products'" />
+        </template>
         <div v-else class="error-component">Erreur : Impossible de charger ce module.</div>
       </section>
     </main>
@@ -95,6 +98,9 @@ import { useI18n } from 'vue-i18n'
 import { setLocale } from '../i18n.js'
 import axios from 'axios'
 import { hasAccess, storeAccess } from '../utils/subscription.js'
+import { clearSession, pendingSale } from '../utils/requestKeys.js'
+import QuickSale from '../components/QuickSale.vue'
+import FirstSteps from '../components/FirstSteps.vue'
 import SalesReconciliation from '../components/SalesReconciliation.vue'
 import InventoryAlerts from '../components/InventoryAlerts.vue'
 import ProductForm from '../components/ProductForm.vue'
@@ -113,8 +119,11 @@ const targetPlan = ref('')
 const daysRemaining = ref(null)
 const renewalDaysLeft = ref(null)
 
+const isAdmin = localStorage.getItem('userRole') === 'ADMIN'
 const menuItems = [
   { id: 'dashboard', translationKey: 'dashboard.stats' },
+  // The administrator's own till, on the central stock.
+  ...(isAdmin ? [{ id: 'till', translationKey: 'dashboard.till' }] : []),
   { id: 'pos', translationKey: 'dashboard.quickSale' },
   { id: 'inventory', translationKey: 'dashboard.inventory' },
   { id: 'products', translationKey: 'dashboard.products' },
@@ -126,6 +135,7 @@ const menuItems = [
 const activeComponent = computed(() => {
   const components = {
     dashboard: AnalyticsDashboard,
+    till: QuickSale,
     pos: SalesReconciliation,
     inventory: InventoryAlerts,
     products: ProductForm,
@@ -137,7 +147,7 @@ const activeComponent = computed(() => {
 })
 
 const formattedTargetPlan = computed(() => {
-  if (!targetPlan.value) return 'Non défini'
+  if (!targetPlan.value) return ''
   return targetPlan.value.charAt(0).toUpperCase() + targetPlan.value.slice(1)
 })
 
@@ -207,7 +217,7 @@ const loadCompany = async () => {
     } catch (err) {
       console.error("Erreur lors de la récupération des données de l'essai :", err)
       targetPlan.value = localStorage.getItem('chosen_plan') || 'entrée'
-      daysRemaining.value = 30
+      daysRemaining.value = null
     }
   }
 }
@@ -231,7 +241,9 @@ const openFinance = async () => {
 }
 
 const logout = () => {
-  localStorage.clear()
+  // Signing out clears the device: an unconfirmed sale would be lost.
+  if (pendingSale() && !window.confirm(t('quickSale.pendingLogout'))) return
+  clearSession()
   router.push('/login')
 }
 

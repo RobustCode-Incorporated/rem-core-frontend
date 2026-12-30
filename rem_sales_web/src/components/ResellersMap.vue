@@ -60,8 +60,10 @@ import { useI18n } from 'vue-i18n';
 import axios from 'axios';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { companyCountry, mapCentre, positions } from '../utils/countries.js';
+import { formatMoney } from '../utils/money.js';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const loading = ref(false);
 const searchQuery = ref('');
@@ -100,9 +102,11 @@ const loadLeafletPlugins = () => {
     document.head.appendChild(clusterDefaultCss);
 
     const clusterJs = document.createElement('script');
+    clusterJs.onerror = resolve;
     clusterJs.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js';
     clusterJs.onload = () => {
       const heatmapJs = document.createElement('script');
+      heatmapJs.onerror = resolve;
       heatmapJs.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js';
       heatmapJs.onload = resolve;
       document.head.appendChild(heatmapJs);
@@ -122,20 +126,27 @@ const searchResults = computed(() => {
   );
 });
 
-const initMap = () => {
-  console.log("[UX LOG] Initialisation de la carte Leaflet Pro.");
-  map = L.map('live-resellers-map', { zoomControl: false }).setView([50.8503, 4.3517], 11);
+// Opens on the company's resellers; without any position yet, on its country.
+let placed = false;
+const placeMap = () => {
+  const points = positions(resellersList.value);
+  if (placed || !map || !points.length) return;
+  placed = true;
+  map.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 13, animate: false });
+};
+
+const initMap = (centre) => {
+  map = L.map('live-resellers-map', { zoomControl: false }).setView(centre.slice(0, 2), centre[2]);
   L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap contributors'
   }).addTo(map);
 
-  markerClusterGroup = L.markerClusterGroup({
-    spiderfyOnMaxZoom: true,
-    showCoverageOnHover: false,
-    zoomToBoundsOnClick: true
-  });
+  // Without the grouping script (network cut), plain markers.
+  markerClusterGroup = L.markerClusterGroup
+    ? L.markerClusterGroup({ spiderfyOnMaxZoom: true, showCoverageOnHover: false, zoomToBoundsOnClick: true })
+    : L.layerGroup();
   
   map.addLayer(markerClusterGroup);
 };
@@ -149,7 +160,7 @@ const fetchResellers = async () => {
 
   loading.value = true;
   try {
-    const companyId = localStorage.getItem('companyId') || '943e411e-9c4c-484f-9dde-9db708f5159a';
+    const companyId = localStorage.getItem('companyId');
 
     const response = await axios.get(`${import.meta.env.VITE_API_URL}/sales/resellers-location`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -158,6 +169,7 @@ const fetchResellers = async () => {
 
     resellersList.value = response.data.data;
     renderLayers();
+    placeMap();
   } catch (error) {
     if (error.response?.status === 401 || error.response?.status === 403) {
       // Token invalide/expiré : on arrête le polling plutôt que de spammer l'API en boucle.
@@ -172,9 +184,10 @@ const fetchResellers = async () => {
   }
 };
 
+const escapeHtml = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 // 🎯 GENERATEUR DE REPARTITION FINANCIERE ET DONUT SVG POUR LE POPUP NATIF
 const generatePopupContent = async (reseller, popup) => {
-  const companyId = localStorage.getItem('companyId') || '943e411e-9c4c-484f-9dde-9db708f5159a';
   const baseUrl = import.meta.env.VITE_API_URL;
 
   // Contenu d'attente (Loader) le temps de fetch l'analytics Neon
@@ -186,16 +199,20 @@ const generatePopupContent = async (reseller, popup) => {
   popup.setContent(skeletonContent);
 
   try {
-    const response = await fetch(`${baseUrl}/sales/resellers/${reseller.id}/performance?company_id=${companyId}`);
-    const result = await response.json();
+    const { data: result } = await axios.get(`${baseUrl}/sales/resellers/${reseller.id}/performance`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+    });
 
     if (result.success) {
-      const financials = result.analytics.financials || [];
+      // Sales only: a restock is stock received, not revenue of the reseller.
+      const financials = (result.analytics.financials || []).filter((f) => !String(f.type || '').includes('RESTOCK'));
       
-      const getRevenue = (status) => Number(financials.find(f => f.status === status)?.total_revenue || 0);
-      const paid = getRevenue('PAID');
-      const draft = getRevenue('DRAFT');
-      const cancelled = getRevenue('CANCELLED');
+      // Amounts by currency (francs and dollars are never added); the ring counts documents.
+      const rows = (status) => financials.filter((f) => f.status === status);
+      const count = (status) => rows(status).reduce((sum, f) => sum + Number(f.total_invoices || 0), 0);
+      const paid = count('PAID');
+      const draft = count('DRAFT');
+      const cancelled = count('CANCELLED');
       const total = paid + draft + cancelled;
 
       // Calcul des pourcentages pour les segments du Donut SVG
@@ -203,26 +220,32 @@ const generatePopupContent = async (reseller, popup) => {
       const draftPct = total ? (draft / total) * 100 : 0;
       const cancelPct = total ? (cancelled / total) * 100 : 0;
 
-      const formatPrice = (val) => '$' + Number(val).toLocaleString('en-US', { maximumFractionDigits: 0 });
+      const fallback = localStorage.getItem('companyCurrency') || 'USD';
+      const amounts = (status) => {
+        const byCurrency = {};
+        for (const f of rows(status)) byCurrency[f.currency || fallback] = (byCurrency[f.currency || fallback] || 0) + Number(f.total_revenue || 0);
+        const all = Object.entries(byCurrency);
+        return (all.length ? all : [[fallback, 0]]).map(([currency, sum]) => escapeHtml(formatMoney(sum, currency, locale.value))).join('<br>');
+      };
 
       // Génération du HTML complet incluant le mini-Donut SVG à droite
       const content = `
         <div style="font-family: sans-serif; width: 260px; color: #1e293b; padding: 2px;">
-          <h4 style="margin: 0 0 2px 0; font-size: 13px; font-weight: 700; color: #0f172a;">👤 ${reseller.name}</h4>
-          <p style="margin: 0 0 6px 0; color: #64748b; font-size: 11px;">📦 ${t('map.popupDepot')} ${reseller.deposit_name || t('map.popupNoDepot')}</p>
+          <h4 style="margin: 0 0 2px 0; font-size: 13px; font-weight: 700; color: #0f172a;">👤 ${escapeHtml(reseller.name)}</h4>
+          <p style="margin: 0 0 6px 0; color: #64748b; font-size: 11px;">📦 ${t('map.popupDepot')} ${escapeHtml(reseller.deposit_name || t('map.popupNoDepot'))}</p>
           
           <div style="border-top: 1px solid #f1f5f9; margin-bottom: 8px;"></div>
           
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-            <div style="flex: 1; display: flex; flex-col; gap: 4px;">
+            <div style="flex: 1;">
               <div style="font-size: 10px; color: #059669; font-weight: 600; margin-bottom: 2px;">
-                ● PAID: <span style="color:#0f172a">${formatPrice(paid)}</span>
+                ● ${t('map.paid')} : <span style="color:#0f172a">${amounts('PAID')}</span>
               </div>
               <div style="font-size: 10px; color: #d97706; font-weight: 600; margin-bottom: 2px;">
-                ● DRAFT: <span style="color:#0f172a">${formatPrice(draft)}</span>
+                ● ${t('map.draft')} : <span style="color:#0f172a">${amounts('DRAFT')}</span>
               </div>
               <div style="font-size: 10px; color: #dc2626; font-weight: 600;">
-                ● CANCEL: <span style="color:#0f172a">${formatPrice(cancelled)}</span>
+                ● ${t('map.cancelled')} : <span style="color:#0f172a">${amounts('CANCELLED')}</span>
               </div>
             </div>
 
@@ -237,18 +260,18 @@ const generatePopupContent = async (reseller, popup) => {
                   stroke-dasharray="${cancelPct} ${100 - cancelPct}" stroke-dashoffset="-${paidPct + draftPct}"></circle>
               </svg>
               <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; line-height: 1;">
-                <span style="font-size: 8px; font-weight: 700; color: #0f172a;">${formatPrice(total)}</span>
+                <span style="font-size: 9px; font-weight: 700; color: #0f172a;">${total}</span>
               </div>
             </div>
           </div>
 
           <div style="border-top: 1px solid #f1f5f9; margin: 8px 0 4px 0;"></div>
-          <p style="margin: 1px 0; font-size: 10px; color: #64748b;">📞 ${reseller.phone || t('map.popupNoPhone')}</p>
-          <p style="margin: 1px 0; font-size: 10px; color: #64748b; text-transform: lowercase;">📧 ${reseller.email}</p>
+          <p style="margin: 1px 0; font-size: 10px; color: #64748b;">📞 ${escapeHtml(reseller.phone || t('map.popupNoPhone'))}</p>
+          <p style="margin: 1px 0; font-size: 10px; color: #64748b; text-transform: lowercase;">📧 ${escapeHtml(reseller.email)}</p>
         </div>
       `;
       popup.setContent(content);
-    }
+    } else throw new Error('Réponse inattendue');
   } catch (error) {
     console.error("❌ Échec de génération de l'analytics popup :", error);
     popup.setContent(`<p style="margin:0;font-size:11px;color:#dc2626;">${t('map.popupError')}</p>`);
@@ -327,7 +350,8 @@ const focusOnReseller = (reseller) => {
   const marker = markerMap.get(reseller.id);
   if (marker) {
     setTimeout(() => {
-      markerClusterGroup.zoomToShowLayer(marker, () => {
+      const show = markerClusterGroup.zoomToShowLayer?.bind(markerClusterGroup) || ((_, open) => open());
+      show(marker, () => {
         const popup = marker.getPopup();
         marker.openPopup();
         generatePopupContent(reseller, popup);
@@ -343,13 +367,17 @@ const onSearchEnter = () => {
 };
 
 onMounted(async () => {
-  await loadLeafletPlugins();
-  initMap();
+  const [country] = await Promise.all([companyCountry(), loadLeafletPlugins()]);
+  if (left) return;
+  initMap(mapCentre(country));
   await fetchResellers();
+  if (left) return;
   pollInterval = setInterval(fetchResellers, 45000);
 });
 
+let left = false;
 onBeforeUnmount(() => {
+  left = true;
   if (pollInterval) clearInterval(pollInterval);
   if (map) map.remove();
 });

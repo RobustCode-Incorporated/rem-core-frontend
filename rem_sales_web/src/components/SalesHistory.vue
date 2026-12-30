@@ -73,7 +73,7 @@
             <td class="font-bold text-success">{{ formatMoney(doc.original_amount ?? doc.total_amount, doc.currency, locale) }}</td>
             <td>
               <span :class="['badge', String(doc.status || '').toLowerCase()]">
-                {{ doc.status || $t('salesHistory.unknownStatus') }}
+                {{ te(`sales.status.${doc.status}`) ? $t(`sales.status.${doc.status}`) : doc.status || $t('salesHistory.unknownStatus') }}
               </span>
               <span v-if="creditBadge(doc)" class="badge credited">{{ $t(creditBadge(doc)) }}</span>
             </td>
@@ -109,7 +109,7 @@ import SalesViewSwitch from './SalesViewSwitch.vue';
 import { creditBadge } from '../utils/creditNotes.js';
 import { formatMoney } from '../utils/money.js';
 
-const { locale } = useI18n();
+const { locale, te } = useI18n();
 const salesHistory = ref([]);
 const searchQuery = ref('');
 const selectedStatus = ref('');

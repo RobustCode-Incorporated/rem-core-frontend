@@ -142,7 +142,10 @@
         {{ flexStatus.text }}
       </div>
 
-      <p v-if="overview && !flexEnabled" class="flex-disabled">{{ $t('billing.flexNotEnabled') }}</p>
+      <div v-if="overview && !flexEnabled" class="flex-disabled">
+        <p>{{ $t(overview.flexpaie?.trialEligible ? 'billing.flexNotEnabledTrial' : 'billing.flexNotEnabled') }}</p>
+        <button v-if="overview.flexpaie?.trialEligible" type="button" class="btn-plan featured-btn" :disabled="flexBusy" @click="startTrial">{{ $t('billing.trialCta') }}</button>
+      </div>
 
       <template v-if="flexEnabled">
         <div class="plans-grid">
@@ -221,6 +224,8 @@
 </template>
 
 <script setup>
+import { countryCode } from '../utils/countries.js'
+import { errorText } from '../utils/errors.js'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -287,7 +292,6 @@ const router = useRouter()
 const apiBase = import.meta.env.VITE_API_URL
 const authHeaders = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } })
 
-const DRC = /(d[ée]mocratique du congo|\brdc\b|\bdrc\b|kinshasa|congo[- ]kinshasa)/i
 const provider = ref('stripe')
 const overview = ref(null)
 const selectedPlan = ref('standard')
@@ -337,7 +341,7 @@ const accessLine = computed(() => {
   const c = overview.value?.company
   if (!c || c.billing_provider !== 'flexpaie') return ''
   if (c.paid_until && new Date(c.paid_until) > new Date()) return t('billing.accessUntil', { date: formatDate(c.paid_until) })
-  if (c.trial_ends_at && new Date(c.trial_ends_at + 'Z') > new Date()) return t('billing.trialUntil', { date: formatDate(c.trial_ends_at + 'Z') })
+  if (c.trial_ends_at && new Date(c.trial_ends_at) > new Date()) return t('billing.trialUntil', { date: formatDate(c.trial_ends_at) })
   return ''
 })
 
@@ -347,11 +351,12 @@ async function loadOverview() {
     overview.value = res.data
     const c = res.data.company || {}
     if (hasAccess(c)) storeAccess(c)
-    if (c.billing_provider === 'flexpaie' || DRC.test(c.country || '')) provider.value = 'flexpaie'
+    if (c.billing_provider === 'flexpaie' || countryCode(c.country) === 'CD') provider.value = 'flexpaie'
     if (c.currency === 'CDF' && currencies.value.includes('CDF')) flexCurrency.value = 'CDF'
     if (!currencies.value.includes(flexCurrency.value) && currencies.value.length) flexCurrency.value = currencies.value[0]
   } catch (err) {
     console.error('Aperçu abonnement indisponible', err)
+    errorMessage.value = errorText(t, err)
   }
 }
 
@@ -401,7 +406,14 @@ async function payWithFlexpaie() {
     flexStatus.value = { kind: 'waiting', text: t('billing.waitingPhone', { phone: phone.value }) }
     pollPayment(res.data.reference)
   } catch (err) {
-    errorMessage.value = err.response?.data?.error || t('billing.flexError')
+    const { reference } = err.response?.data || {}
+    if (reference) {
+      // A payment is already open, or FlexPaie has not answered: follow it, never ask to pay again.
+      flexStatus.value = { kind: 'waiting', text: errorText(t, err) }
+      pollPayment(reference)
+      return
+    }
+    errorMessage.value = errorText(t, err, err.response?.data?.error || t('billing.flexError'))
     flexBusy.value = false
   }
 }
@@ -414,7 +426,7 @@ async function startTrial() {
     storeAccess(res.data.company)
     router.push('/dashboard')
   } catch (err) {
-    errorMessage.value = err.response?.data?.error || t('billing.flexError')
+    errorMessage.value = errorText(t, err, t('billing.trialError'))
     flexBusy.value = false
   }
 }
@@ -520,7 +532,9 @@ onBeforeUnmount(() => clearTimeout(pollTimer))
 .flex-section { width: 100%; max-width: 1100px; display: flex; flex-direction: column; align-items: center; }
 .flex-intro { color: #a0a0a0; max-width: 640px; line-height: 1.5; margin: 0 0 18px; }
 .access-line { color: #6ee7b7; font-weight: bold; margin: 0 0 18px; }
-.flex-disabled { color: #fffa00; margin: 10px 0 30px; }
+.flex-disabled { color: #fffa00; margin: 10px auto 30px; max-width: 620px; line-height: 1.5; }
+.flex-disabled .btn-plan { max-width: 340px; margin: 14px auto 0; }
+.flex-section:has(.flex-disabled) .flex-intro { display: none; } /* not payable yet: do not explain how to pay */
 .flex-status { max-width: 640px; width: 100%; box-sizing: border-box; padding: 14px 18px; border-radius: 10px; margin-bottom: 26px; display: flex; align-items: center; justify-content: center; gap: 12px; font-weight: 600; }
 .flex-status.waiting, .flex-status.info { background: rgba(255,255,255,0.06); border: 1px solid #444; color: #eee; }
 .flex-status.success { background: rgba(16,185,129,0.12); border: 1px solid #10b981; color: #6ee7b7; }

@@ -66,20 +66,27 @@
               </span>
               <p class="threshold-info">{{ $t('inventory.threshold') }} <strong>{{ product.alertThreshold }}</strong> u</p>
             </div>
+            <div v-if="isAdmin" class="stock-actions">
+              <button v-for="view in ['receipt', 'correction', 'history']" :key="view" type="button" @click="opened = { item: product, view }">{{ $t(`stock.${view}`) }}</button>
+            </div>
 
           </div>
         </div>
       </div>
 
     </div>
+    <StockPanel v-if="opened" :item="opened.item" :start="opened.view" @close="opened = null" @changed="catalogStore.fetchProducts()" />
   </div>
 </template>
 
 <script setup>
-import { onMounted, computed } from 'vue'
+import { onMounted, computed, ref } from 'vue'
+import StockPanel from './StockPanel.vue'
 import { useCatalogStore } from '../stores/catalog'
 
 const catalogStore = useCatalogStore()
+const isAdmin = localStorage.getItem('userRole') === 'ADMIN'
+const opened = ref(null) // { item, view }
 
 // 1. Isolation réactive des produits sous le seuil d'alerte (Quantité > 0 mais <= minStockAlert)
 const lowStockProducts = computed(() => {
@@ -143,9 +150,8 @@ const getDonutStyle = (product) => {
 }
 
 onMounted(() => {
-  if (catalogStore.products.length === 0) {
-    catalogStore.fetchProducts()
-  }
+  // Always: sales and receipts change the quantities between two visits.
+  catalogStore.fetchProducts()
 })
 </script>
 
@@ -176,7 +182,11 @@ onMounted(() => {
 
 /* Grille des Donuts */
 .inventory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
-.inventory-card { background: #fafafa; border: 1px solid #f0f0f0; border-radius: 10px; padding: 20px; display: flex; align-items: center; gap: 20px; transition: border-color 0.2s ease; }
+.inventory-card { background: #fafafa; border: 1px solid #f0f0f0; border-radius: 10px; padding: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px; transition: border-color 0.2s ease; }
+.inventory-details { flex: 1; min-width: 0; }
+.stock-actions { flex-basis: 100%; width: 100%; display: flex; gap: 6px; }
+.stock-actions button { flex: 1; padding: 10px 4px; border: 1px solid #111; border-radius: 8px; background: #fff; color: #111; font: inherit; font-size: 0.8rem; cursor: pointer; }
+.stock-actions button:first-child { background: #111; color: #fffafa; }
 .inventory-card:hover { border-color: #cbd5e1; }
 
 /* Mini Donut CSS */

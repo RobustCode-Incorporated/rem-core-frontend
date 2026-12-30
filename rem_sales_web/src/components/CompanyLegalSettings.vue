@@ -11,9 +11,9 @@
 
       <label>
         {{ $t('companyLegal.fields.legal_country') }} *
-        <select v-model="form.legal_country" name="legal_country" @change="countryChanged">
+        <select v-model="country" name="legal_country" @change="countryChanged">
           <option :value="null" disabled>{{ $t('companyLegal.choose') }}</option>
-          <option v-for="c in ['CD', 'BE', 'ZZ']" :key="c" :value="c">{{ $t(`companyLegal.countries.${c}`) }}</option>
+          <option v-for="c in countries" :key="c.code" :value="c.code">{{ c.name }}</option>
         </select>
         <span v-if="errors.legal_country" class="field-error">{{ $t(`companyLegal.errors.${errors.legal_country}`) }}</span>
       </label>
@@ -76,12 +76,17 @@
 import { computed, onMounted, ref } from 'vue'
 import axios from 'axios'
 import { useI18n } from 'vue-i18n'
+import { countryCode, countryOptions } from '../utils/countries.js'
+import { errorText } from '../utils/errors.js'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const url = `${import.meta.env.VITE_API_URL}/company/legal`
 const headers = { Authorization: `Bearer ${localStorage.getItem('token')}` }
 
 const form = ref(null)
+// ISO code of the company's country. The legal form follows from it: DRC, Belgium, or the general one (ZZ).
+const country = ref(null)
+const countries = computed(() => countryOptions(locale.value))
 const missing = ref([])
 const rates = ref({})
 const mentions = ref({})
@@ -109,19 +114,25 @@ const placeholder = (name) => {
   }[name] || ''
 }
 
+const formOf = (code) => (code ? (['CD', 'BE'].includes(code) ? code : 'ZZ') : null)
+
 const apply = (data) => {
   missing.value = data.missing
   rates.value = data.rates
   mentions.value = data.default_mentions
   const s = { ...data.settings }
   if (s.vat_rate !== null) s.vat_rate = String(Number(s.vat_rate))
-  s.legal_country = s.legal_country || data.company.suggested_country
+  const known = countryCode(data.company.country)
+  // The legal choice already saved wins over a country typed by hand at sign-up.
+  country.value = ['CD', 'BE'].includes(s.legal_country) ? s.legal_country : known
+  s.legal_country = s.legal_country || formOf(known)
   s.legal_name = s.legal_name || data.company.name
   form.value = s
   logoTouched = false
 }
 
 const countryChanged = () => {
+  form.value.legal_country = formOf(country.value)
   // The standard rate of the chosen country; still editable.
   const standard = rates.value[form.value.legal_country]?.[0]
   form.value.vat_rate = standard === undefined ? '' : String(standard)
@@ -156,7 +167,7 @@ const save = async () => {
   message.value = ''
   errors.value = {}
   try {
-    const { logo, ...rest } = form.value
+    const { logo, ...rest } = { ...form.value, ...(country.value ? { country: country.value } : {}) }
     // Fields hidden for the chosen country are not kept.
     const shown = new Set(fields.value.map((f) => f.name))
     for (const key of Object.keys(rest)) {
@@ -166,10 +177,12 @@ const save = async () => {
     apply(data)
     failed.value = false
     message.value = t('companyLegal.saved')
+    window.dispatchEvent(new CustomEvent('company-legal-saved'))
+    if (country.value) localStorage.setItem('companyCountry', country.value)
   } catch (e) {
     failed.value = true
     errors.value = e.response?.data?.errors || {}
-    message.value = Object.keys(errors.value).length ? t('companyLegal.fixErrors') : t('common.error')
+    message.value = Object.keys(errors.value).length ? t('companyLegal.fixErrors') : errorText(t, e, t('common.error'))
   } finally {
     saving.value = false
   }

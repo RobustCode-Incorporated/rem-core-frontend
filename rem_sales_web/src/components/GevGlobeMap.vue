@@ -16,7 +16,7 @@
             v-model="addressQuery"
             @keydown.enter="searchAddress"
             type="text"
-            placeholder="Ex: Rue de la Loi 16, Bruxelles"
+            :placeholder="$t('map.addressExample')"
             class="gev-tool-input"
           />
           <button @click="searchAddress" :disabled="addressSearching" class="gev-tool-btn">
@@ -106,6 +106,7 @@
  */
 import { onMounted, onBeforeUnmount, ref } from 'vue';
 import axios from 'axios';
+import { companyCountry, mapCentre, positions } from '../utils/countries.js';
 import * as Cesium from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import { createApplication } from 'gods-eye-view/application';
@@ -227,6 +228,18 @@ function createTools({ scene, signal, defer }) {
   return { annotations };
 }
 
+// Opens on the company's resellers, otherwise on its country.
+let placed = false;
+const placeGlobe = async (viewer) => {
+  if (placed) return;
+  placed = true;
+  const points = positions(resellersList.value);
+  const [lat, lng, zoom] = points.length
+    ? [points.reduce((s, p) => s + p[0], 0) / points.length, points.reduce((s, p) => s + p[1], 0) / points.length, 11]
+    : mapCentre(await companyCountry());
+  viewer.camera.setView({ destination: Cesium.Cartesian3.fromDegrees(lng, lat, 80000000 / 2 ** (zoom - 1)) });
+};
+
 const fetchResellers = async () => {
   if (!app) return;
   const token = localStorage.getItem('token');
@@ -238,7 +251,7 @@ const fetchResellers = async () => {
   loading.value = true;
   try {
     const companyId =
-      localStorage.getItem('companyId') || '943e411e-9c4c-484f-9dde-9db708f5159a';
+      localStorage.getItem('companyId');
     const response = await axios.get(
       `${import.meta.env.VITE_API_URL}/sales/resellers-location`,
       {
@@ -274,6 +287,7 @@ const fetchResellers = async () => {
         properties: reseller,
       });
     }
+    await placeGlobe(viewer);
     if (selectedReseller.value && !response.data.data.some((r) => r.id === selectedReseller.value.id)) {
       selectedReseller.value = null; // la fiche ouverte ne correspond plus à un revendeur actuel
     }
