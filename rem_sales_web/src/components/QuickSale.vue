@@ -77,11 +77,14 @@
               <span v-if="central" class="p-qty">{{ formatMoney(item.selling_price, item.currency, locale) }}</span>
               <span class="p-qty">{{ $t('quickSale.available') }} <strong>{{ item.quantity }}</strong> {{ $t('quickSale.units') }}</span>
             </div>
-            <button class="add-btn" :disabled="item.quantity <= 0">＋</button>
+            <button v-if="central && item.quantity <= 0" type="button" class="refill-btn" @click.stop="refilling = { id: item.product_id, name: item.products?.name }">{{ $t('stock.refill') }}</button>
+            <button v-else class="add-btn" :disabled="item.quantity <= 0">＋</button>
           </div>
         </div>
       </div>
     </div>
+
+    <StockPanel v-if="refilling" :item="refilling" @close="refilling = null" @changed="stockChanged" />
 
     <div class="right-panel">
       <div class="checkout-card">
@@ -137,6 +140,7 @@ import { formatMoney } from '../utils/money.js';
 import { errorText } from '../utils/errors.js';
 import { newKey, outcomeUnknown, pendingSales } from '../utils/requestKeys.js';
 import InvoiceDocument from './InvoiceDocument.vue';
+import StockPanel from './StockPanel.vue';
 
 // central: the administrator's till, on the central stock. The server decides it from the account, not from this.
 const props = defineProps({ central: { type: Boolean, default: false } });
@@ -149,6 +153,7 @@ const stockError = ref('');
 const isSubmitting = ref(false);
 const cart = ref([]);
 const sold = ref(null);
+const refilling = ref(null);
 const filter = ref('');
 const shownStock = computed(() => {
   const text = filter.value.trim().toLowerCase();
@@ -293,6 +298,11 @@ const refreshCart = () => {
   return cart.value.filter((line) => line.selectedQty > line.maxAvailable).map((line) => line.name);
 };
 
+const stockChanged = async () => {
+  await fetchResellerInventory();
+  refreshCart();
+};
+
 const abandonSale = () => {
   if (!confirm(t('quickSale.pendingDropConfirm'))) return;
   kept.clear();
@@ -311,6 +321,9 @@ onMounted(() => {
 .sold-bar h3 { margin: 0 0 6px; font-size: 1.05rem; color: #fffafa; }
 .sold-bar p { margin: 0; }
 .product-filter { width: 100%; box-sizing: border-box; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 6px; font-size: 1rem; }
+/* Above .out-of-stock: an item to refill is not greyed out for the administrator. */
+.product-selection-card.out-of-stock:has(.refill-btn) { opacity: 1; cursor: default; }
+.refill-btn { flex: none; padding: 11px 14px; background: #111; color: #fffafa; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; }
 .add-product { display: block; margin: 14px auto 0; padding: 12px 18px; background: #111; color: #fffafa; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; }
 .pending-sale { grid-column: 1 / -1; flex-basis: 100%; background: #111; color: #fffafa; border-radius: 12px; padding: 18px; box-sizing: border-box; }
 .pending-sale h3 { margin: 0 0 6px; font-size: 1rem; color: #fffafa; }

@@ -118,7 +118,11 @@
     "PAYMENT_IN_PROGRESS": "A payment request is already being sent. Wait a few seconds.",
     "PAYMENT_UNCERTAIN": "FlexPaie did not answer in time. If a request appears on your phone, approve it: it will be counted. Do not pay twice.",
     "ALREADY_PAID": "Your payment has just been confirmed: do not pay twice.",
-    "FLEXPAIE_UNREACHABLE": "FlexPaie cannot be reached right now. Try again in a moment."
+    "FLEXPAIE_UNREACHABLE": "FlexPaie cannot be reached right now. Try again in a moment.",
+    "RESTOCK_SOLD": "Cannot cancel: the reseller no longer has all these items in their depot.",
+    "INVALID_QUANTITY": "Invalid quantity.",
+    "INVALID_PRICE": "Invalid purchase price.",
+    "REASON_REQUIRED": "A reason is required."
   },
   "currencies": {
     "CDF": "Congolese franc (CDF)",
@@ -671,6 +675,53 @@
     "productsText": "Name, price and quantity.",
     "till": "The till",
     "tillText": "Sell, then print the invoice."
+  },
+  "stock": {
+    "title": "Stock of {name}",
+    "now": "Central stock:",
+    "receipt": "Receive",
+    "correction": "Correct",
+    "history": "History",
+    "refill": "Refill",
+    "received": "Quantity received",
+    "supplierRef": "Supplier reference (optional)",
+    "newPrice": "New purchase price in {currency} (optional)",
+    "priceHint": "Used for the next reseller requests. Past sales and requests do not change.",
+    "saveReceipt": "Save the receipt",
+    "counted": "Quantity counted",
+    "countHint": "Count what is really in the central depot. If a sale happens while you count, nothing is overwritten: you will be asked to check.",
+    "reason": "Reason",
+    "chooseReason": "Choose a reason",
+    "reasons": {
+      "LOSS": "Loss",
+      "BREAKAGE": "Breakage",
+      "THEFT": "Theft",
+      "EXPIRED": "Expired",
+      "COUNT_ERROR": "Count error",
+      "OTHER": "Other"
+    },
+    "detail": "Details (optional)",
+    "detailRequired": "Details (required)",
+    "saveCorrection": "Save the correction",
+    "sending": "Saving...",
+    "saved": "Saved. Central stock: {stock}.",
+    "alreadySaved": "This was already saved: it has not been counted a second time. Central stock: {stock}.",
+    "sendAgain": "You can safely send it again: it will not be counted twice.",
+    "changedWhileCounting": "The stock went from {before} to {now} while you were counting. Nothing was changed. Check the quantity you counted, then save again.",
+    "coverage": "Central depot only, since this history was put in service: items created with their stock, receipts, corrections, sales, cancellations, credit notes and transfers with resellers. Movements inside the resellers' depots are not included.",
+    "noHistory": "No movement recorded.",
+    "older": "Older movements",
+    "priceChange": "Purchase price: {before} then {after}",
+    "kinds": {
+      "INITIAL": "Opening stock",
+      "RECEIPT": "Stock received",
+      "CORRECTION": "Inventory correction",
+      "SALE": "Sale",
+      "SALE_CANCELLED": "Sale cancelled",
+      "CREDIT_NOTE": "Returned by credit note",
+      "TRANSFER": "Transfer to a reseller",
+      "TRANSFER_CANCELLED": "Transfer cancelled"
+    }
   },
   "productList": {
     "title": "Product Catalog"

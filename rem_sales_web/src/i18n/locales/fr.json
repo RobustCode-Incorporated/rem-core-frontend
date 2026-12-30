@@ -118,7 +118,11 @@
     "PAYMENT_IN_PROGRESS": "Une demande de paiement est déjà en cours. Patientez quelques secondes.",
     "PAYMENT_UNCERTAIN": "FlexPaie n'a pas répondu à temps. Si une demande apparaît sur votre téléphone, validez-la : elle sera prise en compte. Ne payez pas une deuxième fois.",
     "ALREADY_PAID": "Votre paiement vient d'être confirmé : ne payez pas une deuxième fois.",
-    "FLEXPAIE_UNREACHABLE": "FlexPaie est injoignable pour le moment. Réessayez dans un instant."
+    "FLEXPAIE_UNREACHABLE": "FlexPaie est injoignable pour le moment. Réessayez dans un instant.",
+    "RESTOCK_SOLD": "Annulation impossible : le revendeur n'a plus tous ces articles dans son dépôt.",
+    "INVALID_QUANTITY": "Quantité invalide.",
+    "INVALID_PRICE": "Prix d'achat invalide.",
+    "REASON_REQUIRED": "Le motif est obligatoire."
   },
   "currencies": {
     "CDF": "Franc congolais (CDF)",
@@ -671,6 +675,53 @@
     "productsText": "Le nom, le prix et la quantité.",
     "till": "La caisse",
     "tillText": "Vendez, puis imprimez la facture."
+  },
+  "stock": {
+    "title": "Stock de {name}",
+    "now": "Stock central :",
+    "receipt": "Entrée",
+    "correction": "Correction",
+    "history": "Historique",
+    "refill": "Réapprovisionner",
+    "received": "Quantité reçue",
+    "supplierRef": "Référence du fournisseur (facultatif)",
+    "newPrice": "Nouveau prix d'achat en {currency} (facultatif)",
+    "priceHint": "Il sert aux prochaines demandes des revendeurs. Les ventes et demandes passées ne changent pas.",
+    "saveReceipt": "Enregistrer l'entrée",
+    "counted": "Quantité comptée",
+    "countHint": "Comptez ce qui se trouve vraiment au dépôt central. Si une vente a lieu pendant le comptage, rien n'est écrasé : il vous sera demandé de vérifier.",
+    "reason": "Motif",
+    "chooseReason": "Choisir un motif",
+    "reasons": {
+      "LOSS": "Perte",
+      "BREAKAGE": "Casse",
+      "THEFT": "Vol",
+      "EXPIRED": "Périmé",
+      "COUNT_ERROR": "Erreur de comptage",
+      "OTHER": "Autre"
+    },
+    "detail": "Précision (facultatif)",
+    "detailRequired": "Précision (obligatoire)",
+    "saveCorrection": "Enregistrer la correction",
+    "sending": "Enregistrement...",
+    "saved": "Enregistré. Stock central : {stock}.",
+    "alreadySaved": "Cette opération était déjà enregistrée : elle n'a pas été comptée une deuxième fois. Stock central : {stock}.",
+    "sendAgain": "Vous pouvez renvoyer sans risque : l'opération ne sera pas comptée deux fois.",
+    "changedWhileCounting": "Le stock est passé de {before} à {now} pendant votre comptage. Rien n'a été modifié. Vérifiez la quantité comptée, puis enregistrez de nouveau.",
+    "coverage": "Dépôt central seulement, depuis la mise en service de cet historique : articles créés avec leur stock, entrées, corrections, ventes, annulations, avoirs et transferts avec les revendeurs. Les mouvements à l'intérieur des dépôts des revendeurs n'y figurent pas.",
+    "noHistory": "Aucun mouvement enregistré.",
+    "older": "Mouvements plus anciens",
+    "priceChange": "Prix d'achat : {before} puis {after}",
+    "kinds": {
+      "INITIAL": "Stock de départ",
+      "RECEIPT": "Entrée de stock",
+      "CORRECTION": "Correction d'inventaire",
+      "SALE": "Vente",
+      "SALE_CANCELLED": "Vente annulée",
+      "CREDIT_NOTE": "Retour par avoir",
+      "TRANSFER": "Transfert à un revendeur",
+      "TRANSFER_CANCELLED": "Transfert annulé"
+    }
   },
   "productList": {
     "title": "Catalogue des Articles"
