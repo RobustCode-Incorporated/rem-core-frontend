@@ -648,6 +648,8 @@
     "expiresOn": "Valid until {date}",
     "validityNote": "{welcome} free credits when you start. Valid for {months} months; every purchase extends the expiry of the whole balance.",
     "included": "REM Finance is included for your company: no credits are counted.",
+    "freeForNow": "REM Finance is free for now: no credits are counted and there is nothing to buy.",
+    "kept": "Kept while REM Finance is free",
     "bonus": "+{n} % free",
     "packs": {
       "decouverte": "Discovery",

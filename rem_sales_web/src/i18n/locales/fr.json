@@ -648,6 +648,8 @@
     "expiresOn": "Valables jusqu'au {date}",
     "validityNote": "{welcome} jetons offerts à l'ouverture. Validité : {months} mois ; chaque achat repousse l'expiration de tout le solde.",
     "included": "REM Finance est inclus pour votre entreprise : aucun jeton n'est décompté.",
+    "freeForNow": "REM Finance est gratuit pour l'instant : aucun jeton n'est décompté et il n'y a rien à acheter.",
+    "kept": "Conservés tant que REM Finance est gratuit",
     "bonus": "+{n} % offerts",
     "packs": {
       "decouverte": "Découverte",

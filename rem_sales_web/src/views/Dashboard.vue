@@ -271,6 +271,8 @@ async function loadFinanceCredits() {
       headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
     })
     financeCredits.value = response.data?.metered ? { balance: response.data.balance } : null
+    // Free for now: an old link to this page must not announce that credits ran out.
+    if (response.data?.metered === false) creditsExhausted.value = false
   } catch (error) {
     financeCredits.value = null
   }

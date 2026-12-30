@@ -227,7 +227,21 @@
 
     <!-- REM Finance : jetons prépayés. FlexPaie en RDC, carte (Stripe) pour les entreprises en euros. -->
     <section v-else-if="provider === 'finance'" class="flex-section credits-section">
-      <p v-if="credits && !credits.metered" class="flex-intro">{{ $t('credits.included') }}</p>
+      <!-- Nothing is counted today. What the company already has stays visible. -->
+      <template v-if="credits && !credits.metered">
+        <p class="flex-intro">{{ $t(credits.paused ? 'credits.freeForNow' : 'credits.included') }}</p>
+        <div v-if="creditStatus" :class="['flex-status', creditStatus.kind]">
+          <span v-if="creditStatus.kind === 'waiting'" class="loader"></span>
+          {{ creditStatus.text }}
+          <button v-if="creditStatus.order" type="button" class="status-retry" @click="waitForCardPayment(creditStatus.order)">{{ $t('activation.retry') }}</button>
+        </div>
+        <div v-if="credits.balance > 0" class="credit-balance">
+          <span class="credit-balance-label">{{ $t('credits.balance') }}</span>
+          <strong class="credit-balance-value">{{ $t('credits.count', credits.balance) }}</strong>
+          <span class="credit-balance-expiry">{{ $t('credits.kept') }}</span>
+        </div>
+        <CreditInvoices v-if="payByCard && isAdmin" ref="creditInvoices" />
+      </template>
       <p v-else-if="creditsError" class="flex-disabled">{{ creditsError }}</p>
       <div v-else-if="!credits" class="flex-status waiting"><span class="loader"></span></div>
 
@@ -582,7 +596,7 @@ const creditPhone = ref('')
 const creditBusy = ref(false)
 const creditStatus = ref(null)
 
-const showFinanceTab = computed(() => Boolean(credits.value?.metered) || financeRequested.value)
+const showFinanceTab = computed(() => Boolean(credits.value?.metered || credits.value?.balance > 0) || financeRequested.value)
 const canBuyCredits = computed(() => Boolean(credits.value?.canPurchase && credits.value?.paymentEnabled && !missingIdentity.value.length))
 const missingIdentity = computed(() => credits.value?.missingIdentity || [])
 const identityOpen = ref(false)
@@ -702,7 +716,7 @@ onMounted(async () => {
   if (query.finance === 'credits_exhausted') {
     provider.value = 'finance'
     financeRequested.value = true
-    creditStatus.value = { kind: 'error', text: t('credits.exhaustedNotice') }
+    if (credits.value?.metered !== false) creditStatus.value = { kind: 'error', text: t('credits.exhaustedNotice') }
   }
   // Back from the FlexPaie card page: ?[tab=finance&]flexpaie=approved|cancelled|declined&ref=…
   const ref_ = query.ref
