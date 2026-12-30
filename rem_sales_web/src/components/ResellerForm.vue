@@ -106,6 +106,7 @@
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
+import { errorText } from '../utils/errors.js'
 
 const { t } = useI18n()
 
@@ -169,7 +170,7 @@ const submitReseller = async () => {
     await fetchResellers() 
   } catch (error) {
     console.error("❌ Échec de la création :", error)
-    alert(t('reseller.createError'))
+    alert(errorText(t, error, t('reseller.createError')))
   } finally {
     loading.value = false
   }

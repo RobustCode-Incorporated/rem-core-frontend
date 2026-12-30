@@ -4,8 +4,8 @@
     <div v-if="daysRemaining !== null && daysRemaining > 0" class="success-activation-banner">
       <div class="success-banner-content">
         <span>
-          🚀 <strong>Mode PRO Cadeau Actif !</strong> Il vous reste <strong>{{ daysRemaining }} jours</strong> d'essai gratuit.
-          <span class="plan-badge">Futur : {{ formattedTargetPlan }}</span>
+          🚀 <strong>{{ $t('dashboard.trialBanner', { n: daysRemaining }) }}</strong>
+          <span class="plan-badge">{{ $t('dashboard.trialPlan', { plan: formattedTargetPlan }) }}</span>
         </span>
       </div>
     </div>
@@ -14,9 +14,23 @@
     <div v-if="renewalDaysLeft !== null" class="success-activation-banner renewal-banner">
       <div class="success-banner-content">
         <span>
-          Votre accès se termine dans <strong>{{ renewalDaysLeft }} jour(s)</strong>.
+          <strong>{{ $t('dashboard.accessEnds', { n: renewalDaysLeft }) }}</strong>
           <router-link to="/billing" class="renew-link">{{ $t('billing.renewTitle') }}</router-link>
         </span>
+      </div>
+    </div>
+
+    <!-- REM Finance : jetons épuisés (retour depuis REM Finance ou lien refusé) -->
+    <div v-if="creditsExhausted" class="credits-exhausted-banner" role="alert">
+      <div class="credits-exhausted-content">
+        <div>
+          <strong>{{ $t('credits.exhaustedTitle') }}</strong>
+          <span class="credits-exhausted-text">{{ $t('credits.exhaustedText') }}</span>
+        </div>
+        <div class="credits-exhausted-actions">
+          <router-link to="/billing?tab=finance" class="credits-recharge-btn">{{ $t('credits.recharge') }}</router-link>
+          <button type="button" class="credits-dismiss-btn" @click="creditsExhausted = false">{{ $t('credits.dismiss') }}</button>
+        </div>
       </div>
     </div>
 
@@ -28,7 +42,7 @@
       </div>
 
       <button class="mobile-menu-toggle" @click="toggleMobileMenu" aria-label="Ouvrir le menu">
-        {{ isMobileMenuOpen ? 'Fermer' : 'Menu' }}
+        {{ $t(isMobileMenuOpen ? 'common.close' : 'common.menu') }}
       </button>
 
       <!-- Navigation Droite : Minimaliste restaurée -->
@@ -44,7 +58,10 @@
           <button @click="setLocale('fr')" :class="['lang-btn', { 'lang-btn-active': currentLocale === 'fr' }]">FR</button>
           <button @click="setLocale('en')" :class="['lang-btn', { 'lang-btn-active': currentLocale === 'en' }]">EN</button>
         </div>
-        <button @click="openFinance" :disabled="openingFinance" class="logout-btn">{{ openingFinance ? $t('finance.opening') : $t('finance.open') }}</button>
+        <div class="finance-zone">
+          <button @click="openFinance" :disabled="openingFinance" class="logout-btn">{{ openingFinance ? $t('finance.opening') : $t('finance.open') }}</button>
+          <router-link v-if="financeCredits" to="/billing?tab=finance" :class="['credit-pill', { empty: financeCredits.balance <= 0 }]">{{ $t('credits.count', financeCredits.balance) }}</router-link>
+        </div>
         <button @click="logout" class="logout-btn">{{ $t('common.logout') }}</button>
       </div>
     </header>
@@ -69,7 +86,9 @@
           <button @click="setLocale('fr')" :class="['mobile-lang-btn', { active: currentLocale === 'fr' }]">FR</button>
           <button @click="setLocale('en')" :class="['mobile-lang-btn', { active: currentLocale === 'en' }]">EN</button>
         </div>
-        <button @click="openFinance" :disabled="openingFinance" class="mobile-logout-btn">{{ openingFinance ? $t('finance.opening') : $t('finance.open') }}</button>
+        <button @click="openFinance" :disabled="openingFinance" class="mobile-logout-btn">
+          {{ openingFinance ? $t('finance.opening') : $t('finance.open') }}<span v-if="financeCredits"> · {{ $t('credits.count', financeCredits.balance) }}</span>
+        </button>
         <button @click="logoutAndCloseMenu" class="mobile-logout-btn">{{ $t('common.logout') }}</button>
       </aside>
     </Transition>
@@ -81,7 +100,10 @@
           <p>{{ $t(activation === 'waiting' ? 'activation.waitingText' : 'activation.lateText') }}</p>
           <button v-if="activation === 'late'" type="button" class="activation-retry" @click="loadCompany">{{ $t('activation.retry') }}</button>
         </div>
-        <component :is="activeComponent" v-else-if="activeComponent" @open-settings="currentTab = 'settings'" />
+        <template v-else-if="activeComponent">
+          <FirstSteps v-if="isAdmin && ['dashboard', 'products', 'settings'].includes(currentTab)" :tab="currentTab" @go="currentTab = $event" />
+          <component :is="activeComponent" v-bind="currentTab === 'till' ? { central: true } : {}" @open-settings="currentTab = 'settings'" @open-products="currentTab = 'products'" />
+        </template>
         <div v-else class="error-component">Erreur : Impossible de charger ce module.</div>
       </section>
     </main>
@@ -95,12 +117,16 @@ import { useI18n } from 'vue-i18n'
 import { setLocale } from '../i18n.js'
 import axios from 'axios'
 import { hasAccess, storeAccess } from '../utils/subscription.js'
+import { clearSession, pendingSale } from '../utils/requestKeys.js'
+import QuickSale from '../components/QuickSale.vue'
+import FirstSteps from '../components/FirstSteps.vue'
 import SalesReconciliation from '../components/SalesReconciliation.vue'
 import InventoryAlerts from '../components/InventoryAlerts.vue'
 import ProductForm from '../components/ProductForm.vue'
 import ResellerForm from '../components/ResellerForm.vue'
 import AnalyticsDashboard from '../components/AnalyticsDashboard.vue'
 import Settings from '../components/Settings.vue'
+import FiscalRecords from '../components/FiscalRecords.vue'
 import GevGlobeMap from '../components/GevGlobeMap.vue'
 
 const router = useRouter()
@@ -113,31 +139,38 @@ const targetPlan = ref('')
 const daysRemaining = ref(null)
 const renewalDaysLeft = ref(null)
 
+const isAdmin = localStorage.getItem('userRole') === 'ADMIN'
 const menuItems = [
   { id: 'dashboard', translationKey: 'dashboard.stats' },
+  // The administrator's own till, on the central stock.
+  ...(isAdmin ? [{ id: 'till', translationKey: 'dashboard.till' }] : []),
   { id: 'pos', translationKey: 'dashboard.quickSale' },
   { id: 'inventory', translationKey: 'dashboard.inventory' },
   { id: 'products', translationKey: 'dashboard.products' },
   { id: 'Resellers', translationKey: 'dashboard.resellers' },
   { id: 'globe3d', translationKey: 'dashboard.globe3d' },
+  // Tax records: administrators only (the API refuses everyone else).
+  ...(localStorage.getItem('userRole') === 'ADMIN' ? [{ id: 'fiscal', translationKey: 'dashboard.fiscal' }] : []),
   { id: 'settings', translationKey: 'dashboard.settings' }
 ]
 
 const activeComponent = computed(() => {
   const components = {
     dashboard: AnalyticsDashboard,
+    till: QuickSale,
     pos: SalesReconciliation,
     inventory: InventoryAlerts,
     products: ProductForm,
     Resellers: ResellerForm,
     globe3d: GevGlobeMap,
+    fiscal: FiscalRecords,
     settings: Settings
   }
   return components[currentTab.value]
 })
 
 const formattedTargetPlan = computed(() => {
-  if (!targetPlan.value) return 'Non défini'
+  if (!targetPlan.value) return ''
   return targetPlan.value.charAt(0).toUpperCase() + targetPlan.value.slice(1)
 })
 
@@ -207,11 +240,18 @@ const loadCompany = async () => {
     } catch (err) {
       console.error("Erreur lors de la récupération des données de l'essai :", err)
       targetPlan.value = localStorage.getItem('chosen_plan') || 'entrée'
-      daysRemaining.value = 30
+      daysRemaining.value = null
     }
   }
 }
-onMounted(loadCompany)
+onMounted(() => {
+  if (route.query.finance === 'credits_exhausted') {
+    creditsExhausted.value = true
+    router.replace({ query: {} })
+  }
+  if (localStorage.getItem('token')) loadFinanceCredits()
+  loadCompany()
+})
 
 // REM Finance (foa.robust-code.com): the backend signs a one-minute link that
 // opens it already signed in, in the same company.
@@ -226,12 +266,36 @@ const openFinance = async () => {
     window.location.assign(response.data.url)
   } catch (error) {
     openingFinance.value = false
+    // DRC companies pay REM Finance with credits: none left → top-up page.
+    if (error.response?.status === 402) {
+      router.push('/billing?tab=finance&finance=credits_exhausted')
+      return
+    }
     window.alert(t('finance.unavailable'))
   }
 }
 
+// REM Finance credits: shown next to the button only for metered companies (DRC, euros).
+const financeCredits = ref(null)
+const creditsExhausted = ref(false)
+async function loadFinanceCredits() {
+  const apiUrl = import.meta.env.VITE_API_URL || '/api'
+  try {
+    const response = await axios.get(`${apiUrl}/billing/finance-credits`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+    })
+    financeCredits.value = response.data?.metered ? { balance: response.data.balance } : null
+    // Free for now: an old link to this page must not announce that credits ran out.
+    if (response.data?.metered === false) creditsExhausted.value = false
+  } catch (error) {
+    financeCredits.value = null
+  }
+}
+
 const logout = () => {
-  localStorage.clear()
+  // Signing out clears the device: an unconfirmed sale would be lost.
+  if (pendingSale() && !window.confirm(t('quickSale.pendingLogout'))) return
+  clearSession()
   router.push('/login')
 }
 
@@ -280,8 +344,8 @@ const logoutAndCloseMenu = () => {
 .nav-right { display: flex; align-items: center; gap: 15px; flex: 1; justify-content: flex-end; overflow: hidden; }
 
 /* Menu de navigation */
-.nav-menu { display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
-.nav-menu::-webkit-scrollbar { display: none; }
+/* Two lines rather than an entry hidden on the right. */
+.nav-menu { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 20px; white-space: nowrap; }
 
 /* 🌟 STYLE MINIMALISTE RESTAURÉ (Pas de ligne sous les onglets, pas de texte en gras) */
 .nav-item { 
@@ -455,6 +519,17 @@ const logoutAndCloseMenu = () => {
 }
 .renewal-banner { background: #fffa00; color: #000; }
 .renew-link { margin-left: 10px; color: #000; font-weight: bold; text-decoration: underline; }
+.finance-zone { display: flex; align-items: center; gap: 6px; }
+.credit-pill { background: #fffa00; color: #000; border-radius: 20px; padding: 5px 10px; font-size: 0.72rem; font-weight: bold; text-decoration: none; white-space: nowrap; }
+.credit-pill.empty { background: #dc2626; color: #fff; }
+.credits-exhausted-banner { background: linear-gradient(90deg, #111111, #7f1d1d); color: #fff; padding: 16px 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); animation: slideDown 0.4s ease-out; }
+.credits-exhausted-content { max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; line-height: 1.4; }
+.credits-exhausted-content strong { font-size: 1rem; margin-right: 8px; }
+.credits-exhausted-text { color: #f3d4d4; font-size: 0.9rem; }
+.credits-exhausted-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.credits-recharge-btn { background: #fffa00; color: #000; font-weight: bold; text-decoration: none; padding: 10px 18px; border-radius: 20px; font-size: 0.9rem; white-space: nowrap; }
+.credits-recharge-btn:hover { background: #fff; }
+.credits-dismiss-btn { background: transparent; color: #fff; border: 1px solid #555; padding: 9px 14px; border-radius: 20px; font-size: 0.8rem; cursor: pointer; }
 .activation-panel { max-width: 520px; margin: 60px auto; text-align: center; }
 .activation-panel h2 { font-size: 1.2rem; margin-bottom: 10px; }
 .activation-panel p { color: #555; line-height: 1.5; }

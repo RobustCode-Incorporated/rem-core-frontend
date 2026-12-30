@@ -24,7 +24,7 @@
           <div class="card-icon revenue-icon">💰</div>
           <div class="card-content">
             <h3>{{ $t('dashboardStats.revenueCardTitle') }}</h3>
-            <div class="metric">{{ totalRevenue.toLocaleString() }} <span class="unit">$</span></div>
+            <div class="metric"><div v-for="[currency, sum] in revenues" :key="currency">{{ formatMoney(sum, currency, locale) }}</div></div>
             <p class="trend">{{ $t('dashboardStats.revenueTrend') }}</p>
           </div>
         </div>
@@ -66,10 +66,13 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
 import { useI18n } from 'vue-i18n';
+import { formatMoney } from '../utils/money.js';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const totalStock = ref(0);
-const totalRevenue = ref(0);
+// One total per currency: francs and dollars are never added together.
+const companyCurrency = localStorage.getItem('companyCurrency') || 'USD';
+const revenues = ref([[companyCurrency, 0]]);
 const productsStock = ref([]);
 const isLoading = ref(true);
 let refreshInterval = null;
@@ -127,7 +130,7 @@ const fetchDashboardData = async (silent = false) => {
     const myDocuments = extractArray(docsRes.data);
 
     // 3. Calcul du Chiffre d'Affaires global
-    totalRevenue.value = myDocuments
+    const byCurrency = myDocuments
       .filter(doc => {
         const type = String(doc.type || '').toUpperCase();
         const status = String(doc.status || '').toUpperCase();
@@ -139,8 +142,11 @@ const fetchDashboardData = async (silent = false) => {
       })
       .reduce((acc, doc) => {
         const amount = doc.total_amount ?? doc.totalAmount ?? doc.amount ?? 0;
-        return acc + Number(amount);
-      }, 0);
+        const currency = doc.currency || companyCurrency;
+        acc[currency] = (acc[currency] || 0) + Number(amount);
+        return acc;
+      }, {});
+    revenues.value = Object.keys(byCurrency).length ? Object.entries(byCurrency) : [[companyCurrency, 0]];
 
   } catch (err) {
     console.error("❌ Erreur lors de la récupération des indicateurs :", err);

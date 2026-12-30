@@ -69,9 +69,14 @@
             {{ invoice.customer.name || $t('salesHistory.walkInClient') }}
             <span v-if="invoice.customer.depot">({{ invoice.customer.depot }})</span>
           </p>
+          <template v-if="forCredits">
+            <p v-for="line in partyLines(invoice.customer)" :key="line">{{ line }}</p>
+          </template>
+          <template v-else>
           <p v-if="invoice.customer.address">{{ invoice.customer.address }}</p>
           <p v-if="invoice.customer.tax_id">{{ $t(`invoice.customerTaxId.${country}`) }} {{ invoice.customer.tax_id }}</p>
           <p v-if="invoice.customer.phone || invoice.customer.email">{{ [invoice.customer.phone, invoice.customer.email].filter(Boolean).join(' · ') }}</p>
+          </template>
         </section>
 
         <table class="items">
@@ -127,7 +132,7 @@
         <p v-if="invoice.vat_mention" class="vat-mention">{{ invoice.vat_mention }}</p>
 
         <!-- DRC: room for the data of an approved fiscal device. REM is not one: the frame stays empty. -->
-        <section v-if="invoice.issued && country === 'CD'" class="fiscal-frame">
+        <section v-if="invoice.issued && country === 'CD' && !forCredits" class="fiscal-frame">
           <span class="fiscal-qr"></span>
           <p>{{ $t('invoice.fiscalReserved') }}</p>
         </section>
@@ -142,18 +147,20 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import axios from 'axios'
 import { useI18n } from 'vue-i18n'
 import '@fontsource/abeezee/latin.css'
 import '@fontsource/ysabeau-office/latin-600.css'
 import { formatMoney, formatRate } from '../utils/money.js'
 import { creditNotesUrl } from '../utils/creditNotes.js'
+import { usePrintCopy } from '../utils/printCopy.js'
 
 const props = defineProps({
   documentId: { type: String, required: true },
   // The same paper prints both: a credit note carries the same legal identity as an invoice.
-  kind: { type: String, default: 'invoice' } // or 'credit-note'
+  // 'credits': invoice or credit note of REM's publisher to this company, for REM Finance credits.
+  kind: { type: String, default: 'invoice' } // or 'credit-note', 'credits'
 })
 const emit = defineEmits(['open-settings', 'issued', 'open-credit-note'])
 
@@ -166,8 +173,11 @@ const issueError = ref('')
 const paper = ref(null)
 const isAdmin = localStorage.getItem('userRole') === 'ADMIN'
 
+const forCredits = computed(() => props.kind === 'credits')
 const endpoint = () => (props.kind === 'credit-note'
   ? creditNotesUrl(`/${props.documentId}`)
+  : forCredits.value
+  ? `${import.meta.env.VITE_API_URL}/billing/finance-credits/invoices/${props.documentId}`
   : `${import.meta.env.VITE_API_URL}/sales/documents/${props.documentId}/invoice`)
 const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` })
 
@@ -224,40 +234,25 @@ const day = (value) => {
   return date.toLocaleDateString(locale.value === 'en' ? 'en-GB' : 'fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
 }
 
+const label = (key, value) => (value ? `${t(`companyLegal.short.${key}`)} ${value}` : null)
+const cityLine = (p) => [p.postal_code, p.city].filter(Boolean).join(' ')
+// Seller and customer can be in two countries: each shows its own country and every number it has.
+const countryName = (p) => p.country_name || (p.country === 'ZZ' || !p.country ? null : new Intl.DisplayNames([locale.value], { type: 'region' }).of(p.country))
+const partyLines = (p) => [
+  p.address, cityLine(p), countryName(p), label('bce', p.bce), label('vat_number', p.vat_number), label('rccm', p.rccm),
+  label(p.country === 'CD' ? 'nif' : 'tax_id', p.nif), label('id_nat', p.id_nat), p.phone, p.email
+].filter(Boolean)
 const issuerLines = computed(() => {
   const i = invoice.value.issuer
-  const label = (key, value) => (value ? `${t(`companyLegal.short.${key}`)} ${value}` : null)
+  if (forCredits.value) return partyLines(i)
   const ids = {
     BE: [label('bce', i.bce), label('vat_number', i.vat_number), i.register_court],
     CD: [label('rccm', i.rccm), label('nif', i.nif), label('id_nat', i.id_nat)],
   }[i.country] || [label('rccm', i.rccm), label('tax_id', i.nif)]
-  return [i.address, [i.postal_code, i.city].filter(Boolean).join(' '), ...ids, i.phone, i.email].filter(Boolean)
+  return [i.address, cityLine(i), ...ids, i.phone, i.email].filter(Boolean)
 })
 
-// Printing: only the document, from a copy placed next to the application, so nothing around it
-// (menu, table, window height) ends up on paper.
-let copy = null
-const beforePrint = () => {
-  if (!paper.value || copy) return
-  copy = paper.value.cloneNode(true)
-  copy.classList.add('invoice-print-copy')
-  document.body.appendChild(copy)
-  document.documentElement.classList.add('printing-invoice')
-}
-const afterPrint = () => {
-  copy?.remove()
-  copy = null
-  document.documentElement.classList.remove('printing-invoice')
-}
-onMounted(() => {
-  window.addEventListener('beforeprint', beforePrint)
-  window.addEventListener('afterprint', afterPrint)
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('beforeprint', beforePrint)
-  window.removeEventListener('afterprint', afterPrint)
-  afterPrint()
-})
+usePrintCopy(paper)
 
 watch(() => [props.kind, props.documentId], () => { invoice.value = null; load() }, { immediate: true })
 defineExpose({ invoice, paper, reload: load, money })

@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import Login from '../views/Login.vue';
 import ResellerDashboard from '../views/ResellerDashboard.vue';
+import { detour } from '../utils/afterLogin.js';
 
 const router = createRouter({
   history: createWebHistory(),
@@ -9,6 +10,8 @@ const router = createRouter({
     { path: '/login', component: Login },
     { path: '/register', component: () => import('../views/RegisterCompany.vue') },
     { path: '/billing', component: () => import('../views/Billing.vue') },
+    // Ouverte depuis REM Finance : relie l'entreprise REM Finance à celle de l'ERP.
+    { path: '/finance-link', component: () => import('../views/FinanceLink.vue') },
     // Retour Google / Microsoft, puis création de l'entreprise pour un nouveau compte.
     { path: '/auth/callback', component: () => import('../views/OAuthCallback.vue') },
     { path: '/onboarding', component: () => import('../views/OAuthOnboarding.vue') },
@@ -31,6 +34,9 @@ router.beforeEach((to, from, next) => {
   const planType = localStorage.getItem('plan_type'); 
   const isPremium = localStorage.getItem('is_premium') === 'true';
 
+  const elsewhere = detour(to, Boolean(token));
+  if (elsewhere) return next(elsewhere);
+
   if (to.meta.requiresAuth && !token) {
     return next('/login');
   }
@@ -39,7 +45,8 @@ router.beforeEach((to, from, next) => {
     if (planType === 'unlimited' || isPremium || to.query.status === 'success' /* back from Stripe: Dashboard waits for the server */) {
       return next();
     } else {
-      return next('/billing');
+      // Out of REM Finance credits: straight to the credits, they need no subscription.
+      return next(to.query.finance === 'credits_exhausted' ? '/billing?tab=finance&finance=credits_exhausted' : '/billing');
     }
   }
   next();

@@ -69,12 +69,13 @@
               <span v-if="sale.depot_name" class="depot-tag">
                 ({{ sale.depot_name }})
               </span>
+              <span v-if="sale.central_till" class="depot-tag">({{ $t('sales.centralTill') }}{{ sale.seller_name ? `, ${sale.seller_name}` : '' }})</span>
             </td>
             <td>{{ formatDate(sale.created_at) }}</td>
             <td class="text-left font-bold">{{ formatMoney(sale.original_amount ?? sale.total_amount, sale.currency, locale) }}</td>
             <td>
               <span :class="['badge', sale.status.toLowerCase()]">
-                {{ sale.status }}
+                {{ te(`sales.status.${sale.status}`) ? $t(`sales.status.${sale.status}`) : sale.status }}
               </span>
               <span v-if="creditBadge(sale)" class="badge credited">{{ $t(creditBadge(sale)) }}</span>
             </td>
@@ -152,10 +153,9 @@
 </template>
 
 <script setup>
+import { errorText } from '../utils/errors.js'
 import { ref, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
-import jsPDF from 'jspdf'
-import html2canvas from 'html2canvas'
 import { useSalesStore } from '../stores/sales'
 
 import InvoiceDocument from './InvoiceDocument.vue'
@@ -164,10 +164,11 @@ import CreditNoteRegister from './CreditNoteRegister.vue'
 import SalesViewSwitch from './SalesViewSwitch.vue'
 import { creditBadge } from '../utils/creditNotes.js'
 import { formatMoney } from '../utils/money.js'
+import { elementToPdf } from '../utils/pdf.js'
 import { useI18n } from 'vue-i18n'
 
 defineEmits(['open-settings'])
-const { t, locale } = useI18n()
+const { t, locale, te } = useI18n()
 
 // ⚡ Définition des propriétés d'injection pour le filtrage par contexte d'onglet
 const props = defineProps({
@@ -251,22 +252,22 @@ const handleCollectPayment = async (id) => {
     await salesStore.collectPayment(id)
     await invoiceRef.value?.reload()
     await fetchPaginatingSales() // Synchronisation asynchrone du tableau global
-    alert("Succès : Le paiement a été enregistré et les stocks ont été mis à jour.")
+    alert(t('sales.collectDone'))
   } catch (error) {
-    alert("Une erreur est survenue lors de la tentative d'encaissement de la facture.")
+    alert(errorText(t, error, t('sales.collectError')))
   }
 }
 
 // 🔴 FONCTION D'ANNULATION DU DOCUMENT DE VENTE
 const handleCancelInvoice = async (id) => {
-  if (confirm("Attention : Êtes-vous sûr de vouloir annuler ce document commercial ? Les stocks correspondants seront recalculés.")) {
+  if (confirm(t('sales.cancelConfirm'))) {
     try {
       await salesStore.cancelInvoice(id)
       await invoiceRef.value?.reload()
       await fetchPaginatingSales() // Synchronisation asynchrone du tableau global
-      alert("Le document a été annulé avec succès.")
+      alert(t('sales.cancelDone'))
     } catch (error) {
-      alert("Une erreur est survenue lors de l'annulation du document.")
+      alert(errorText(t, error, t('sales.cancelError')))
     }
   }
 }
@@ -333,33 +334,6 @@ const printInvoice = () => {
   window.print()
 }
 
-// 📄 Génère un PDF de la facture affichée à partir du rendu HTML de la modale
-const generateInvoicePdf = async () => {
-  const element = invoiceRef.value.paper
-  const canvas = await html2canvas(element, { scale: 2, useCORS: true, backgroundColor: '#ffffff' })
-  const imgData = canvas.toDataURL('image/png')
-
-  const pdf = new jsPDF('p', 'mm', 'a4')
-  const pageWidth = pdf.internal.pageSize.getWidth()
-  const pageHeight = pdf.internal.pageSize.getHeight()
-  const imgWidth = pageWidth
-  const imgHeight = (canvas.height * imgWidth) / canvas.width
-
-  let heightLeft = imgHeight
-  let position = 0
-  pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight)
-  heightLeft -= pageHeight
-
-  while (heightLeft > 0) {
-    position = heightLeft - imgHeight
-    pdf.addPage()
-    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight)
-    heightLeft -= pageHeight
-  }
-
-  return pdf
-}
-
 // Partage la facture au format PDF : partage natif du fichier, ou repli téléchargement puis lien.
 const sharePdf = async (openLink) => {
   if (!invoiceRef.value?.paper || isGeneratingPdf.value) return
@@ -367,7 +341,7 @@ const sharePdf = async (openLink) => {
   try {
     const { invoice, money } = invoiceRef.value
     const number = invoice.invoice_number || invoice.reference
-    const pdf = await generateInvoicePdf()
+    const pdf = await elementToPdf(invoiceRef.value.paper)
     const fileName = `${number}.pdf`
     const text = t('invoice.shareText', { number, amount: money(invoice.totals.gross) })
     const subject = t('invoice.shareSubject', { issuer: invoice.issuer.name, number })

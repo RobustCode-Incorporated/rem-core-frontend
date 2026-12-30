@@ -63,6 +63,7 @@ import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { setLocale } from '../i18n.js';
+import { clearSession, pendingSale } from '../utils/requestKeys.js';
 
 // Imports des modules applicatifs
 import DashboardStats from '../components/DashboardStats.vue';
@@ -72,7 +73,7 @@ import SalesHistory from '../components/SalesHistory.vue';
 import GeolocationModule from '../components/GeolocationModule.vue';
 
 const router = useRouter();
-const { locale } = useI18n();
+const { t, locale } = useI18n();
 const currentLocale = computed(() => locale.value);
 const currentTab = ref('dashboard');
 const isMobileMenuOpen = ref(false);
@@ -111,7 +112,9 @@ const selectTab = (tabId) => {
 };
 
 const logout = () => {
-  localStorage.clear();
+  // Signing out clears the device: an unconfirmed sale would be lost.
+  if (pendingSale() && !confirm(t('quickSale.pendingLogout'))) return;
+  clearSession();
   router.push('/login');
 };
 

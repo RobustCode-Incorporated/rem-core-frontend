@@ -1,5 +1,28 @@
 <template>
-  <div class="caisse-container">
+  <!-- Central till: the sale is recorded, its invoice is there to print -->
+  <div v-if="sold" class="sold">
+    <div class="sold-bar no-print" role="status">
+      <div>
+        <h3>{{ $t('quickSale.soldTitle') }}</h3>
+        <p>{{ $t('quickSale.totalCharged', { amount: formatMoney(sold.totalAmount, sold.currency, locale) }) }}</p>
+      </div>
+      <div class="pending-actions">
+        <button type="button" class="pending-retry" @click="printInvoice">{{ $t('quickSale.printInvoice') }}</button>
+        <button type="button" class="pending-drop" @click="sold = null">{{ $t('quickSale.newSale') }}</button>
+      </div>
+    </div>
+    <InvoiceDocument :document-id="sold.documentId" @open-settings="$emit('open-settings')" />
+  </div>
+  <div v-else class="caisse-container">
+    <div v-if="pending" class="pending-sale" role="alert">
+      <h3>{{ $t('quickSale.pendingTitle') }}</h3>
+      <p>{{ $t('quickSale.pendingText', { client: pending.payload.client.name, count: pending.payload.items.reduce((n, i) => n + i.quantity, 0) }) }}</p>
+      <p v-if="pendingError" class="pending-error">{{ pendingError }}</p>
+      <div class="pending-actions">
+        <button type="button" class="pending-retry" :disabled="isSubmitting" @click="sendSale">{{ $t(isSubmitting ? 'quickSale.submitProcessing' : 'quickSale.pendingRetry') }}</button>
+        <button type="button" class="pending-drop" :disabled="isSubmitting" @click="abandonSale">{{ $t('quickSale.pendingDrop') }}</button>
+      </div>
+    </div>
     <div class="left-panel">
       <div class="panel-section">
         <h3>{{ $t('quickSale.clientInfoTitle') }}</h3>
@@ -30,18 +53,20 @@
       </div>
 
       <div class="panel-section current-stock-section">
-        <h3>{{ $t('quickSale.stockSectionTitle') }}</h3>
+        <h3>{{ $t(central ? 'quickSale.centralStockTitle' : 'quickSale.stockSectionTitle') }}</h3>
         <div v-if="loadingStock" class="mini-loader">{{ $t('quickSale.loadingStock') }}</div>
 
         <div v-else-if="stockError" class="mini-error">{{ stockError }}</div>
 
         <div v-else-if="resellerStock.length === 0" class="mini-empty">
-          {{ $t('quickSale.emptyStock') }}
+          {{ $t(central ? 'quickSale.centralEmpty' : 'quickSale.emptyStock') }}
+          <button v-if="central" type="button" class="add-product" @click="$emit('open-products')">{{ $t('quickSale.addProduct') }}</button>
         </div>
 
-        <div v-else class="products-selection-grid">
+        <input v-if="central && resellerStock.length > 8" v-model="filter" type="search" class="product-filter" :placeholder="$t('quickSale.searchProduct')" :aria-label="$t('quickSale.searchProduct')" />
+        <div v-if="!loadingStock && !stockError && resellerStock.length" class="products-selection-grid">
           <div 
-            v-for="item in resellerStock" 
+            v-for="item in shownStock" 
             :key="item.id" 
             class="product-selection-card"
             :class="{ 'out-of-stock': item.quantity <= 0 }"
@@ -49,13 +74,17 @@
           >
             <div class="p-info">
               <span class="p-name">{{ item.products?.name || item.product_name }}</span>
+              <span v-if="central" class="p-qty">{{ formatMoney(item.selling_price, item.currency, locale) }}</span>
               <span class="p-qty">{{ $t('quickSale.available') }} <strong>{{ item.quantity }}</strong> {{ $t('quickSale.units') }}</span>
             </div>
-            <button class="add-btn" :disabled="item.quantity <= 0">＋</button>
+            <button v-if="central && item.quantity <= 0" type="button" class="refill-btn" @click.stop="refilling = { id: item.product_id, name: item.products?.name }">{{ $t('stock.refill') }}</button>
+            <button v-else class="add-btn" :disabled="item.quantity <= 0">＋</button>
           </div>
         </div>
       </div>
     </div>
+
+    <StockPanel v-if="refilling" :item="refilling" @close="refilling = null" @changed="stockChanged" />
 
     <div class="right-panel">
       <div class="checkout-card">
@@ -94,7 +123,7 @@
         <button 
           @click="processCheckout" 
           class="checkout-submit-btn" 
-          :disabled="cart.length === 0 || !clientForm.name || isSubmitting"
+          :disabled="cart.length === 0 || !clientForm.name || isSubmitting || Boolean(pending)"
         >
           {{ isSubmitting ? $t('quickSale.submitProcessing') : $t('quickSale.submitButton') }}
         </button>
@@ -108,6 +137,14 @@ import { ref, computed, onMounted } from 'vue';
 import axios from 'axios';
 import { useI18n } from 'vue-i18n';
 import { formatMoney } from '../utils/money.js';
+import { errorText } from '../utils/errors.js';
+import { newKey, outcomeUnknown, pendingSales } from '../utils/requestKeys.js';
+import InvoiceDocument from './InvoiceDocument.vue';
+import StockPanel from './StockPanel.vue';
+
+// central: the administrator's till, on the central stock. The server decides it from the account, not from this.
+const props = defineProps({ central: { type: Boolean, default: false } });
+defineEmits(['open-settings', 'open-products']);
 
 const { t, locale } = useI18n();
 const resellerStock = ref([]);
@@ -115,6 +152,14 @@ const loadingStock = ref(true);
 const stockError = ref('');
 const isSubmitting = ref(false);
 const cart = ref([]);
+const sold = ref(null);
+const refilling = ref(null);
+const filter = ref('');
+const shownStock = computed(() => {
+  const text = filter.value.trim().toLowerCase();
+  return text ? resellerStock.value.filter((i) => String(i.products?.name).toLowerCase().includes(text)) : resellerStock.value;
+});
+const printInvoice = () => window.print();
 
 const clientForm = ref({
   name: '',
@@ -146,7 +191,7 @@ const fetchResellerInventory = async () => {
   } catch (err) {
     console.error("Erreur chargement stock caisse:", err);
     resellerStock.value = [];
-    stockError.value = t('quickSale.errorGeneric') + (err.response?.data?.message || err.message);
+    stockError.value = errorText(t, err, t('quickSale.stockLoadError'));
   } finally {
     loadingStock.value = false;
   }
@@ -187,41 +232,82 @@ const totalArticlesCount = computed(() => {
   return cart.value.reduce((acc, item) => acc + item.selectedQty, 0);
 });
 
-const processCheckout = async () => {
-  if (!clientForm.value.name) return;
+// A sale is kept on the device, with its key, until the server has answered. Sent again, it is the same sale:
+// the server records it once, whatever happened to the first answer.
+const kept = pendingSales();
+const pending = ref(kept.read());
+const pendingError = ref('');
+
+const processCheckout = () => {
+  if (!clientForm.value.name || pending.value || isSubmitting.value) return;
+  const sale = {
+    key: newKey(),
+    payload: {
+      client: { ...clientForm.value, company_id: localStorage.getItem('companyId') },
+      items: cart.value.map(item => ({ product_id: item.product_id, quantity: item.selectedQty }))
+    }
+  };
+  kept.save(sale);
+  return sendSale(sale);
+};
+
+const sendSale = async (event) => {
+  const sale = event?.key && event.payload ? event : pending.value;
   isSubmitting.value = true;
-
+  pendingError.value = '';
   try {
-    const payload = {
-      client: {
-        ...clientForm.value,
-        company_id: localStorage.getItem('companyId')
-      },
-      items: cart.value.map(item => ({
-        product_id: item.product_id,
-        quantity: item.selectedQty
-      }))
-    };
-
-    // 1. Soumission de la vente au serveur REM Core
-    const { data: sale } = await axios.post(`${import.meta.env.VITE_API_URL}/sales/retail-checkout`, payload, { headers });
-    
-    // ⚡ 2. Déclenchement immédiat de l'événement pour recalculer le Dashboard Stats
+    const { data } = await axios.post(`${import.meta.env.VITE_API_URL}/sales/retail-checkout`, sale.payload, {
+      headers: { ...headers, 'X-Idempotency-Key': sale.key }
+    });
+    kept.clear();
+    pending.value = null;
     window.dispatchEvent(new CustomEvent('sales-updated'));
-    
-    alert(t('quickSale.successMessage') + '\n' + t('quickSale.totalCharged', { amount: formatMoney(sale.totalAmount, sale.currency, locale.value) }));
-    
-    // Reset Form & Cart
+    if (props.central) {
+      sold.value = data;
+      window.scrollTo(0, 0);
+    } else alert(t('quickSale.successMessage') + '\n' + t('quickSale.totalCharged', { amount: formatMoney(data.totalAmount, data.currency, locale.value) }));
     cart.value = [];
     clientForm.value = { name: '', phone: '', email: '', address: '', tax_id: '' };
-    
-    // Refresh local stock updated values from DB
     await fetchResellerInventory();
   } catch (err) {
-    alert(t('quickSale.errorGeneric') + (err.response?.data?.message || err.message));
+    if (outcomeUnknown(err)) {
+      pending.value = sale;
+      pendingError.value = errorText(t, err, t('errors.server'));
+    } else {
+      // A clear refusal: nothing was recorded, the cart can be corrected.
+      kept.clear();
+      pending.value = null;
+      let reason = errorText(t, err, t('errors.server'));
+      if (err.response?.data?.code === 'OUT_OF_STOCK') {
+        // Someone else sold or received these goods meanwhile: show what is really left.
+        await fetchResellerInventory();
+        const names = refreshCart();
+        if (names.length) reason = t('quickSale.outOfStock', { names: names.join(', ') });
+      }
+      alert(t('quickSale.errorGeneric') + reason);
+    }
   } finally {
     isSubmitting.value = false;
   }
+};
+
+// Stock of the articles in the cart, read again. Returns the ones that are now short.
+const refreshCart = () => {
+  if (stockError.value) return [];
+  for (const line of cart.value) line.maxAvailable = resellerStock.value.find((i) => i.product_id === line.product_id)?.quantity ?? 0;
+  return cart.value.filter((line) => line.selectedQty > line.maxAvailable).map((line) => line.name);
+};
+
+const stockChanged = async () => {
+  await fetchResellerInventory();
+  refreshCart();
+};
+
+const abandonSale = () => {
+  if (!confirm(t('quickSale.pendingDropConfirm'))) return;
+  kept.clear();
+  pending.value = null;
+  fetchResellerInventory();
 };
 
 onMounted(() => {
@@ -230,6 +316,24 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.sold { max-width: 900px; margin: 0 auto; }
+.sold-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; background: #111; color: #fffafa; border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+.sold-bar h3 { margin: 0 0 6px; font-size: 1.05rem; color: #fffafa; }
+.sold-bar p { margin: 0; }
+.product-filter { width: 100%; box-sizing: border-box; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 6px; font-size: 1rem; }
+/* Above .out-of-stock: an item to refill is not greyed out for the administrator. */
+.product-selection-card.out-of-stock:has(.refill-btn) { opacity: 1; cursor: default; }
+.refill-btn { flex: none; padding: 11px 14px; background: #111; color: #fffafa; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; }
+.add-product { display: block; margin: 14px auto 0; padding: 12px 18px; background: #111; color: #fffafa; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; }
+.pending-sale { grid-column: 1 / -1; flex-basis: 100%; background: #111; color: #fffafa; border-radius: 12px; padding: 18px; box-sizing: border-box; }
+.pending-sale h3 { margin: 0 0 6px; font-size: 1rem; color: #fffafa; }
+.pending-sale p { margin: 0 0 10px; font-size: 0.9rem; line-height: 1.45; }
+.pending-error { color: #fbbf24; }
+.pending-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pending-actions button { padding: 12px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; border: 1px solid #fffafa; }
+.pending-actions button:disabled { opacity: 0.6; cursor: wait; }
+.pending-retry { background: #fffafa; color: #111; }
+.pending-drop { background: transparent; color: #fffafa; }
 .caisse-container { display: grid; grid-template-columns: 1fr 400px; gap: 30px; max-width: 1200px; margin: 0 auto; padding: 20px 0; }
 .panel-section { background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 25px; margin-bottom: 25px; }
 .panel-section h3 { margin: 0 0 20px 0; font-size: 1.1rem; color: #111; border-bottom: 1px solid #f5f5f5; padding-bottom: 10px; }
