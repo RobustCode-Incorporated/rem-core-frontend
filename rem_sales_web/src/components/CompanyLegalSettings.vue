@@ -177,6 +177,7 @@ const save = async () => {
     apply(data)
     failed.value = false
     message.value = t('companyLegal.saved')
+    window.dispatchEvent(new CustomEvent('company-legal-saved'))
     if (country.value) localStorage.setItem('companyCountry', country.value)
   } catch (e) {
     failed.value = true

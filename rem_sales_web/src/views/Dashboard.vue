@@ -81,7 +81,10 @@
           <p>{{ $t(activation === 'waiting' ? 'activation.waitingText' : 'activation.lateText') }}</p>
           <button v-if="activation === 'late'" type="button" class="activation-retry" @click="loadCompany">{{ $t('activation.retry') }}</button>
         </div>
-        <component :is="activeComponent" v-else-if="activeComponent" @open-settings="currentTab = 'settings'" />
+        <template v-else-if="activeComponent">
+          <FirstSteps v-if="isAdmin && ['dashboard', 'products', 'settings'].includes(currentTab)" :tab="currentTab" @go="currentTab = $event" />
+          <component :is="activeComponent" v-bind="currentTab === 'till' ? { central: true } : {}" @open-settings="currentTab = 'settings'" @open-products="currentTab = 'products'" />
+        </template>
         <div v-else class="error-component">Erreur : Impossible de charger ce module.</div>
       </section>
     </main>
@@ -95,6 +98,9 @@ import { useI18n } from 'vue-i18n'
 import { setLocale } from '../i18n.js'
 import axios from 'axios'
 import { hasAccess, storeAccess } from '../utils/subscription.js'
+import { clearSession, pendingSale } from '../utils/requestKeys.js'
+import QuickSale from '../components/QuickSale.vue'
+import FirstSteps from '../components/FirstSteps.vue'
 import SalesReconciliation from '../components/SalesReconciliation.vue'
 import InventoryAlerts from '../components/InventoryAlerts.vue'
 import ProductForm from '../components/ProductForm.vue'
@@ -113,8 +119,11 @@ const targetPlan = ref('')
 const daysRemaining = ref(null)
 const renewalDaysLeft = ref(null)
 
+const isAdmin = localStorage.getItem('userRole') === 'ADMIN'
 const menuItems = [
   { id: 'dashboard', translationKey: 'dashboard.stats' },
+  // The administrator's own till, on the central stock.
+  ...(isAdmin ? [{ id: 'till', translationKey: 'dashboard.till' }] : []),
   { id: 'pos', translationKey: 'dashboard.quickSale' },
   { id: 'inventory', translationKey: 'dashboard.inventory' },
   { id: 'products', translationKey: 'dashboard.products' },
@@ -126,6 +135,7 @@ const menuItems = [
 const activeComponent = computed(() => {
   const components = {
     dashboard: AnalyticsDashboard,
+    till: QuickSale,
     pos: SalesReconciliation,
     inventory: InventoryAlerts,
     products: ProductForm,
@@ -231,7 +241,9 @@ const openFinance = async () => {
 }
 
 const logout = () => {
-  localStorage.clear()
+  // Signing out clears the device: an unconfirmed sale would be lost.
+  if (pendingSale() && !window.confirm(t('quickSale.pendingLogout'))) return
+  clearSession()
   router.push('/login')
 }
 

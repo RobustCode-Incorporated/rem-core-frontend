@@ -151,7 +151,8 @@
   "dashboard": {
     "title": "Tableau de bord",
     "stats": "Statistiques",
-    "quickSale": "Vente Rapide",
+    "till": "Caisse",
+    "quickSale": "Ventes",
     "inventory": "Suivi Stocks",
     "products": "Articles",
     "resellers": "Revendeurs",
@@ -178,6 +179,8 @@
     "subtitle": "Analyse multi-tenant en temps réel du flux transactionnel. Plan",
     "depositRevenue": "CA Flux Dépôt (Factures Restock)",
     "depositStatus": "▲ Encaissé Logistique",
+    "centralRevenue": "CA Caisse centrale",
+    "centralStatus": "▲ Ventes de l'administrateur",
     "resellerRevenue": "CA Ventes Revendeurs (Caisse)",
     "resellerStatus": "▲ Terminaux Distants",
     "volumeTransactions": "Volume Transactions",
@@ -470,6 +473,7 @@
     "colActions": "Actions",
     "typeRestock": "RESTOCK",
     "typeSale": "VENTE",
+    "centralTill": "Caisse centrale",
     "collectDone": "Paiement enregistré, stocks mis à jour.",
     "collectError": "Le paiement n'a pas été enregistré. Réessayez.",
     "cancelConfirm": "Annuler ce document ? Les stocks correspondants seront recalculés.",
@@ -629,6 +633,14 @@
     "stockSectionTitle": "Articles disponibles dans votre dépôt",
     "loadingStock": "Chargement de votre inventaire...",
     "emptyStock": "Aucun article dans votre dépôt actuellement. Veuillez demander un réapprovisionnement.",
+    "centralStockTitle": "Articles du dépôt central",
+    "centralEmpty": "Aucun article à vendre. Ajoutez d'abord un article avec sa quantité.",
+    "addProduct": "Ajouter un article",
+    "searchProduct": "Chercher un article",
+    "outOfStock": "stock insuffisant pour {names}. Le stock affiché vient d'être mis à jour.",
+    "soldTitle": "Vente enregistrée",
+    "printInvoice": "Imprimer",
+    "newSale": "Nouvelle vente",
     "available": "Dispo:",
     "units": "unités",
     "cartTitle": "Panier de Vente Directe",
@@ -650,6 +662,15 @@
     "pendingDrop": "Abandonner",
     "pendingDropConfirm": "Vérifiez d'abord dans l'historique que cette vente n'y figure pas. Abandonner l'envoi n'annule pas une vente déjà enregistrée. Continuer ?",
     "pendingLogout": "Une vente n'est pas encore confirmée par le serveur. Si vous vous déconnectez, vous ne pourrez plus la renvoyer. Se déconnecter quand même ?"
+  },
+  "firstSteps": {
+    "title": "Votre première vente en trois étapes",
+    "settings": "L'identité de l'entreprise",
+    "settingsText": "Elle figure sur vos factures.",
+    "products": "Un article et son stock",
+    "productsText": "Le nom, le prix et la quantité.",
+    "till": "La caisse",
+    "tillText": "Vendez, puis imprimez la facture."
   },
   "productList": {
     "title": "Catalogue des Articles"

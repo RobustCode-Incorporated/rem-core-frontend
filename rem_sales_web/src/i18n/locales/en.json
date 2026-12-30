@@ -151,7 +151,8 @@
   "dashboard": {
     "title": "Dashboard",
     "stats": "Statistics",
-    "quickSale": "Quick Sale",
+    "till": "Till",
+    "quickSale": "Sales",
     "inventory": "Inventory Tracking",
     "products": "Products",
     "resellers": "Resellers",
@@ -178,6 +179,8 @@
     "subtitle": "Multi-tenant real-time transactional flow analysis. Plan",
     "depositRevenue": "Depot Flow Revenue (Restock Invoices)",
     "depositStatus": "▲ Logistics Collected",
+    "centralRevenue": "Central Till Revenue",
+    "centralStatus": "▲ Administrator's sales",
     "resellerRevenue": "Reseller Sales Revenue (Register)",
     "resellerStatus": "▲ Remote Terminals",
     "volumeTransactions": "Transaction Volume",
@@ -470,6 +473,7 @@
     "colActions": "Actions",
     "typeRestock": "RESTOCK",
     "typeSale": "SALE",
+    "centralTill": "Central till",
     "collectDone": "Payment recorded, stock updated.",
     "collectError": "The payment was not recorded. Try again.",
     "cancelConfirm": "Cancel this document? The matching stock will be recalculated.",
@@ -629,6 +633,14 @@
     "stockSectionTitle": "Items available in your depot",
     "loadingStock": "Loading your inventory...",
     "emptyStock": "No items currently in your depot. Please request a restock.",
+    "centralStockTitle": "Items in the central depot",
+    "centralEmpty": "Nothing to sell yet. First add an item with its quantity.",
+    "addProduct": "Add an item",
+    "searchProduct": "Search for an item",
+    "outOfStock": "not enough stock for {names}. The stock on screen has just been updated.",
+    "soldTitle": "Sale recorded",
+    "printInvoice": "Print",
+    "newSale": "New sale",
     "available": "Available:",
     "units": "units",
     "cartTitle": "Direct Sale Cart",
@@ -650,6 +662,15 @@
     "pendingDrop": "Give up",
     "pendingDropConfirm": "First check in the history that this sale is not there. Giving up does not cancel a sale that is already recorded. Continue?",
     "pendingLogout": "A sale has not been confirmed by the server yet. If you sign out, you can no longer send it again. Sign out anyway?"
+  },
+  "firstSteps": {
+    "title": "Your first sale in three steps",
+    "settings": "Your company details",
+    "settingsText": "They appear on your invoices.",
+    "products": "An item and its stock",
+    "productsText": "Name, price and quantity.",
+    "till": "The till",
+    "tillText": "Sell, then print the invoice."
   },
   "productList": {
     "title": "Product Catalog"

@@ -63,7 +63,7 @@ import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { setLocale } from '../i18n.js';
-import { pendingSale } from '../utils/requestKeys.js';
+import { clearSession, pendingSale } from '../utils/requestKeys.js';
 
 // Imports des modules applicatifs
 import DashboardStats from '../components/DashboardStats.vue';
@@ -114,7 +114,7 @@ const selectTab = (tabId) => {
 const logout = () => {
   // Signing out clears the device: an unconfirmed sale would be lost.
   if (pendingSale() && !confirm(t('quickSale.pendingLogout'))) return;
-  localStorage.clear();
+  clearSession();
   router.push('/login');
 };
 

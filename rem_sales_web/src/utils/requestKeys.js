@@ -25,13 +25,31 @@ export const outcomeUnknown = (err) => {
 }
 
 // The sale whose answer never came. Kept on the device: closing the page must not lose it.
-const slot = () => `pendingSale:${localStorage.getItem('companyId')}:${localStorage.getItem('userId')}`
-export function pendingSale() {
-  try {
-    return JSON.parse(localStorage.getItem(slot()))
-  } catch {
-    return null
+// One place per account and company: people sharing a device never send each other's sales.
+const PREFIX = 'pendingSale:'
+const slot = () => `${PREFIX}${localStorage.getItem('companyId')}:${localStorage.getItem('userId')}`
+
+/** The till keeps the account it was opened with, even if someone else signs in from another tab. */
+export function pendingSales() {
+  const key = slot()
+  return {
+    read() {
+      try {
+        return JSON.parse(localStorage.getItem(key))
+      } catch {
+        return null
+      }
+    },
+    save: (sale) => localStorage.setItem(key, JSON.stringify(sale)),
+    clear: () => localStorage.removeItem(key)
   }
 }
-export const savePendingSale = (sale) => localStorage.setItem(slot(), JSON.stringify(sale))
-export const clearPendingSale = () => localStorage.removeItem(slot())
+export const pendingSale = () => pendingSales().read()
+
+/** Signs out. The unconfirmed sales of the other accounts of this device stay, for when they sign in again. */
+export function clearSession() {
+  const own = slot()
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith(PREFIX) || key === own) localStorage.removeItem(key)
+  }
+}

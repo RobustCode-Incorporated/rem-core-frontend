@@ -20,6 +20,12 @@
         <h3 class="card-number total-direct">{{ formatCurrency(revenueDirect) }}</h3>
         <span class="card-status status-up">{{ $t('analytics.depositStatus') }}</span>
       </div>
+
+      <div v-if="hasCentralSales" class="metric-card black-card">
+        <span class="card-label">{{ $t('analytics.centralRevenue') }}</span>
+        <h3 class="card-number total-central">{{ formatCurrency(revenueCentral) }}</h3>
+        <span class="card-status status-up">{{ $t('analytics.centralStatus') }}</span>
+      </div>
       
       <div class="metric-card black-card">
         <span class="card-label">{{ $t('analytics.resellerRevenue') }}</span>
@@ -208,6 +214,11 @@ const sales = computed(() => salesStore.sales.filter((s) => currencyOf(s) === cu
 const products = computed(() => salesStore.productAnalytics.filter((i) => currencyOf(i) === currency.value))
 
 // --- 📊 CALCULS KPI ---
+// The administrator's own sales: neither a reseller's nor a depot restock.
+const hasCentralSales = computed(() => sales.value.some((s) => s.central_till))
+const revenueCentral = computed(() => sales.value
+  .filter((s) => s.central_till && ['SALE', 'VENTE'].includes(String(s.type).toUpperCase()) && s.status === 'PAID')
+  .reduce((sum, s) => sum + Number(s.total_amount || 0), 0))
 const revenueDirect = computed(() => {
   return sales.value
     .filter(s => {
@@ -215,7 +226,7 @@ const revenueDirect = computed(() => {
       const status = String(s.status || '').toUpperCase()
       const isPaid = ['PAID', 'COMPLETED', 'PAYÉ', 'PAYE'].includes(status)
       const hasReseller = !!s.reseller_id || !!s.resellerId || !!s.reseller_name
-      return isPaid && (type.includes('RESTOCK') || (['SALE', 'VENTE'].includes(type) && !hasReseller))
+      return isPaid && (type.includes('RESTOCK') || (['SALE', 'VENTE'].includes(type) && !hasReseller && !s.central_till))
     })
     .reduce((sum, s) => sum + Number(s.total_amount || 0), 0)
 })
@@ -234,7 +245,7 @@ const revenueResellers = computed(() => {
 
 const averageBasket = computed(() => {
   const totalPaid = sales.value.filter(s => !isFullyCredited(s) && ['PAID', 'COMPLETED', 'PAYÉ', 'PAYE'].includes(String(s.status || '').toUpperCase())).length
-  return totalPaid ? (revenueDirect.value + revenueResellers.value) / totalPaid : 0
+  return totalPaid ? (revenueDirect.value + revenueCentral.value + revenueResellers.value) / totalPaid : 0
 })
 
 // --- 🍩 SERIES DATA ---

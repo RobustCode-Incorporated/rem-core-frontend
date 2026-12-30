@@ -69,6 +69,7 @@
               <span v-if="sale.depot_name" class="depot-tag">
                 ({{ sale.depot_name }})
               </span>
+              <span v-if="sale.central_till" class="depot-tag">({{ $t('sales.centralTill') }}{{ sale.seller_name ? `, ${sale.seller_name}` : '' }})</span>
             </td>
             <td>{{ formatDate(sale.created_at) }}</td>
             <td class="text-left font-bold">{{ formatMoney(sale.original_amount ?? sale.total_amount, sale.currency, locale) }}</td>
