@@ -142,13 +142,14 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import axios from 'axios'
 import { useI18n } from 'vue-i18n'
 import '@fontsource/abeezee/latin.css'
 import '@fontsource/ysabeau-office/latin-600.css'
 import { formatMoney, formatRate } from '../utils/money.js'
 import { creditNotesUrl } from '../utils/creditNotes.js'
+import { usePrintCopy } from '../utils/printCopy.js'
 
 const props = defineProps({
   documentId: { type: String, required: true },
@@ -234,30 +235,7 @@ const issuerLines = computed(() => {
   return [i.address, [i.postal_code, i.city].filter(Boolean).join(' '), ...ids, i.phone, i.email].filter(Boolean)
 })
 
-// Printing: only the document, from a copy placed next to the application, so nothing around it
-// (menu, table, window height) ends up on paper.
-let copy = null
-const beforePrint = () => {
-  if (!paper.value || copy) return
-  copy = paper.value.cloneNode(true)
-  copy.classList.add('invoice-print-copy')
-  document.body.appendChild(copy)
-  document.documentElement.classList.add('printing-invoice')
-}
-const afterPrint = () => {
-  copy?.remove()
-  copy = null
-  document.documentElement.classList.remove('printing-invoice')
-}
-onMounted(() => {
-  window.addEventListener('beforeprint', beforePrint)
-  window.addEventListener('afterprint', afterPrint)
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('beforeprint', beforePrint)
-  window.removeEventListener('afterprint', afterPrint)
-  afterPrint()
-})
+usePrintCopy(paper)
 
 watch(() => [props.kind, props.documentId], () => { invoice.value = null; load() }, { immediate: true })
 defineExpose({ invoice, paper, reload: load, money })

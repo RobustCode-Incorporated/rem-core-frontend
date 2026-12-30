@@ -107,6 +107,7 @@ import ProductForm from '../components/ProductForm.vue'
 import ResellerForm from '../components/ResellerForm.vue'
 import AnalyticsDashboard from '../components/AnalyticsDashboard.vue'
 import Settings from '../components/Settings.vue'
+import FiscalRecords from '../components/FiscalRecords.vue'
 import GevGlobeMap from '../components/GevGlobeMap.vue'
 
 const router = useRouter()
@@ -129,6 +130,8 @@ const menuItems = [
   { id: 'products', translationKey: 'dashboard.products' },
   { id: 'Resellers', translationKey: 'dashboard.resellers' },
   { id: 'globe3d', translationKey: 'dashboard.globe3d' },
+  // Tax records: administrators only (the API refuses everyone else).
+  ...(localStorage.getItem('userRole') === 'ADMIN' ? [{ id: 'fiscal', translationKey: 'dashboard.fiscal' }] : []),
   { id: 'settings', translationKey: 'dashboard.settings' }
 ]
 
@@ -141,6 +144,7 @@ const activeComponent = computed(() => {
     products: ProductForm,
     Resellers: ResellerForm,
     globe3d: GevGlobeMap,
+    fiscal: FiscalRecords,
     settings: Settings
   }
   return components[currentTab.value]
@@ -292,8 +296,8 @@ const logoutAndCloseMenu = () => {
 .nav-right { display: flex; align-items: center; gap: 15px; flex: 1; justify-content: flex-end; overflow: hidden; }
 
 /* Menu de navigation */
-.nav-menu { display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
-.nav-menu::-webkit-scrollbar { display: none; }
+/* Two lines rather than an entry hidden on the right. */
+.nav-menu { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 20px; white-space: nowrap; }
 
 /* 🌟 STYLE MINIMALISTE RESTAURÉ (Pas de ligne sous les onglets, pas de texte en gras) */
 .nav-item { 

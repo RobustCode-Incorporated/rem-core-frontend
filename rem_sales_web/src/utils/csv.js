@@ -15,9 +15,11 @@ export function toCsv(rows, locale = 'fr') {
 /** "1234.50" → "1234,50" in French. No thousands separator: the cell stays a number. */
 export const csvAmount = (amount, locale = 'fr') => (locale === 'en' ? String(amount) : String(amount).replace('.', ','))
 
-export function downloadCsv(content, fileName) {
+export const downloadCsv = (content, fileName) => downloadBlob(new Blob([content], { type: 'text/csv;charset=utf-8' }), fileName)
+
+export function downloadBlob(blob, fileName) {
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
+  link.href = URL.createObjectURL(blob)
   link.download = fileName
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
