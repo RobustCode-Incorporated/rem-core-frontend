@@ -518,7 +518,7 @@
     "limits": {
       "title": "Good to know",
       "scope": "Sales without an invoice number are in neither the closings nor the archive. Issue the invoice to include them.",
-      "homologation": "REM is not certified by the DGI to date. These closings and archives do not replace your tax returns."
+      "returns": "These closings and archives do not replace your tax returns."
     },
     "errors": {
       "FORBIDDEN": "Administrators only.",

@@ -518,7 +518,7 @@
     "limits": {
       "title": "Bon à savoir",
       "scope": "Les ventes sans numéro de facture ne figurent ni dans les clôtures ni dans l'archive. Émettez la facture pour qu'elles y entrent.",
-      "homologation": "REM n'est pas homologué par la DGI à ce jour. Ces clôtures et archives ne remplacent pas vos déclarations."
+      "returns": "Ces clôtures et archives ne remplacent pas vos déclarations."
     },
     "errors": {
       "FORBIDDEN": "Réservé à l'administrateur.",

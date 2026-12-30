@@ -29,7 +29,7 @@
     <section class="fiscal-card">
       <h3>{{ $t('fiscal.limits.title') }}</h3>
       <p>{{ $t('fiscal.limits.scope') }}</p>
-      <p>{{ $t('fiscal.limits.homologation') }}</p>
+      <p>{{ $t('companyLegal.cdNote') }} {{ $t('fiscal.limits.returns') }}</p>
     </section>
   </div>
 </template>
